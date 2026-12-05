@@ -1,0 +1,126 @@
+"use client";
+
+import { useEffect, useMemo, useState } from "react";
+import { AnimatePresence, motion } from "motion/react";
+import { Search, SearchX, X } from "lucide-react";
+import { PageHeader } from "@/components/shared/page-header";
+import { FilterSelect, ANY } from "@/components/shared/filter-select";
+import { Chip } from "@/components/shared/chip";
+import { Input } from "@/components/ui/input";
+import { Button } from "@/components/ui/button";
+import { StudentCard } from "./student-card";
+import { STUDENTS, unique } from "@/lib/data/students";
+import { useI18n } from "@/lib/i18n";
+import { useNestara } from "@/lib/store";
+import { formatMonth } from "@/lib/utils";
+
+export function ExploreView() {
+  const { t, lang } = useI18n();
+  const preset = useNestara((s) => s.presetDestination);
+  const setPreset = useNestara((s) => s.setPresetDestination);
+
+  const [q, setQ] = useState("");
+  const [dest, setDest] = useState(ANY);
+  const [uni, setUni] = useState(ANY);
+  const [arrival, setArrival] = useState(ANY);
+  const [interests, setInterests] = useState<string[]>([]);
+
+  // Arriving from a destination card on the homepage
+  useEffect(() => {
+    if (preset) {
+      if (STUDENTS.some((s) => s.destination.city === preset)) setDest(preset);
+      setPreset(null);
+    }
+  }, [preset, setPreset]);
+
+  const cities = unique(STUDENTS.map((s) => s.destination.city));
+  const universities = unique(STUDENTS.filter((s) => dest === ANY || s.destination.city === dest).map((s) => s.university));
+  const months = unique(STUDENTS.map((s) => s.arrival));
+  const topInterests = useMemo(() => {
+    const count: Record<string, number> = {};
+    STUDENTS.forEach((s) => s.interests.forEach((i) => (count[i] = (count[i] ?? 0) + 1)));
+    return Object.entries(count).sort((a, b) => b[1] - a[1]).slice(0, 12).map(([k]) => k);
+  }, []);
+
+  const results = STUDENTS.filter((s) => {
+    const hay = `${s.name} ${s.destination.city} ${s.destination.country} ${s.university} ${s.status}`.toLowerCase();
+    return (
+      (!q || hay.includes(q.toLowerCase())) &&
+      (dest === ANY || s.destination.city === dest) &&
+      (uni === ANY || s.university === uni) &&
+      (arrival === ANY || s.arrival === arrival) &&
+      (interests.length === 0 || interests.some((i) => s.interests.includes(i)))
+    );
+  });
+
+  const active = [q, dest !== ANY, uni !== ANY, arrival !== ANY, interests.length].filter(Boolean).length;
+  const clear = () => {
+    setQ("");
+    setDest(ANY);
+    setUni(ANY);
+    setArrival(ANY);
+    setInterests([]);
+  };
+
+  return (
+    <>
+      <PageHeader eyebrow={t.explore.eyebrow} title={t.explore.title} subtitle={t.explore.subtitle} />
+
+      <section className="mx-auto max-w-7xl px-5 pb-28 md:px-8">
+        {/* Filter console */}
+        <div className="glass sticky top-[84px] z-30 rounded-[26px] p-4 md:p-5">
+          <div className="grid gap-3 md:grid-cols-[1.4fr_1fr_1fr_1fr]">
+            <label>
+              <span className="mb-1.5 block px-1 font-mono text-[10px] uppercase tracking-[0.18em] text-muted-2">Search</span>
+              <div className="relative">
+                <Search className="pointer-events-none absolute left-4 top-1/2 size-4 -translate-y-1/2 text-muted-2" />
+                <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder={t.explore.search} className="pl-11" />
+              </div>
+            </label>
+            <FilterSelect label={t.explore.destination} value={dest} onChange={(v) => { setDest(v); setUni(ANY); }} anyLabel={t.explore.any} options={cities.map((c) => ({ value: c, label: c }))} />
+            <FilterSelect label={t.explore.university} value={uni} onChange={setUni} anyLabel={t.explore.any} options={universities.map((u) => ({ value: u, label: u }))} />
+            <FilterSelect label={t.explore.arrival} value={arrival} onChange={setArrival} anyLabel={t.explore.any} options={months.map((m) => ({ value: m, label: formatMonth(m, lang) }))} />
+          </div>
+          <div className="no-scrollbar mt-4 flex items-center gap-2 overflow-x-auto pb-0.5">
+            <span className="shrink-0 pr-1 font-mono text-[10px] uppercase tracking-[0.18em] text-muted-2">{t.explore.interests}</span>
+            {topInterests.map((i) => (
+              <Chip key={i} active={interests.includes(i)} onClick={() => setInterests((xs) => (xs.includes(i) ? xs.filter((x) => x !== i) : [...xs, i]))} className="shrink-0">
+                {i}
+              </Chip>
+            ))}
+          </div>
+        </div>
+
+        <div className="mt-8 flex items-center justify-between">
+          <p className="text-sm text-muted">
+            <motion.b key={results.length} initial={{ opacity: 0, y: -6 }} animate={{ opacity: 1, y: 0 }} className="inline-block text-foreground">
+              {results.length}
+            </motion.b>{" "}
+            {t.explore.results}
+          </p>
+          {active > 0 && (
+            <Button variant="ghost" size="sm" onClick={clear}>
+              <X /> {t.explore.clear}
+            </Button>
+          )}
+        </div>
+
+        <motion.div layout className="mt-5 grid gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+          <AnimatePresence mode="popLayout">
+            {results.map((s, i) => (
+              <StudentCard key={s.id} s={s} i={i} />
+            ))}
+          </AnimatePresence>
+        </motion.div>
+
+        {results.length === 0 && (
+          <div className="card mt-6 flex flex-col items-center rounded-[26px] px-6 py-16 text-center">
+            <SearchX className="size-10 text-lavender" />
+            <p className="mt-4 text-lg font-semibold">{t.explore.empty}</p>
+            <Button className="mt-6" onClick={clear}>{t.explore.clear}</Button>
+          </div>
+        )}
+      </section>
+    </>
+  );
+}

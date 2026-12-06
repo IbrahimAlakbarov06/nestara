@@ -62,20 +62,63 @@ export interface Student {
   };
 }
 
+export type GroupVisibility = "public" | "private";
+export type MemberRole = "owner" | "member";
+/** The viewer's relation to a group. */
+export type MembershipStatus = "none" | "requested" | "active";
+
 export interface StudyGroup {
   id: string;
   title: string;
+  description: string;
   exam: Exam;
+  examName: string | null; // custom name when exam = "Other"
   target: string;
   level: Level;
   schedule: Schedule;
-  mode: StudyMode;
-  city?: string;
-  members: number; // seeded headcount + real memberships
+  mode: StudyMode; // "Both" = hybrid
+  city: string | null;
+  country: string | null;
   capacity: number;
-  next: string; // "Tue · 19:00"
-  description: string;
-  hostId: string;
+  members: number; // active members (incl. the owner)
+  visibility: GroupVisibility;
+  ownerId: string; // student_profile.id
+  isDemo: boolean; // owned by a seeded demo profile
+  createdAt: string;
+  nextSession: { startsAt: string; topic: string } | null;
+  viewer: { status: MembershipStatus; role: MemberRole | null };
+}
+
+export interface GroupSession {
+  id: string;
+  startsAt: string; // ISO (UTC); shown in the viewer's time zone
+  durationMinutes: number;
+  topic: string;
+  location: string | null;
+  link: string | null; // members only
+}
+
+export interface GroupMember {
+  student: Student;
+  role: MemberRole;
+  since: string; // joined / requested at
+}
+
+export interface GroupChatMessage {
+  id: string;
+  senderId: string;
+  senderName: string;
+  senderPhoto: string | null;
+  text: string;
+  createdAt: string;
+}
+
+export interface GroupDetail extends StudyGroup {
+  meetingLink: string | null; // members only
+  memberList: GroupMember[];
+  requests: GroupMember[]; // owner only
+  sessions: GroupSession[]; // upcoming, soonest first
+  chat: GroupChatMessage[] | null; // members only (latest first page)
 }
 
 export type Topic = "qa" | "housing" | "university" | "tips" | "experience";

@@ -16,8 +16,8 @@ import { safeNext } from "@/lib/validation/auth";
  *  - /login & /register: a stale cookie must not lock anyone out, so the session is
  *    verified before redirecting a signed-in user away.
  */
-const PROTECTED = ["/messages", "/onboarding", "/account"];
-const NEEDS_BASICS = ["/messages", "/account"];
+const PROTECTED = ["/messages", "/onboarding", "/account", "/study-buddy/new"];
+const NEEDS_BASICS = ["/messages", "/account", "/study-buddy/new"];
 const GUEST_ONLY = ["/login", "/register"];
 
 const matches = (path: string, list: string[]) => list.some((p) => path === p || path.startsWith(`${p}/`));
@@ -58,5 +58,5 @@ async function hasBasics(userId: string) {
 }
 
 export const config = {
-  matcher: ["/messages/:path*", "/onboarding/:path*", "/account/:path*", "/login", "/register"],
+  matcher: ["/messages/:path*", "/onboarding/:path*", "/account/:path*", "/study-buddy/new", "/login", "/register"],
 };

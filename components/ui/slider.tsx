@@ -4,7 +4,8 @@ import * as React from "react";
 import * as SliderPrimitive from "@radix-ui/react-slider";
 import { cn } from "@/lib/utils";
 
-function Slider({ className, value, defaultValue, ...props }: React.ComponentProps<typeof SliderPrimitive.Root>) {
+/** The accessible name (`aria-label`) goes on the thumb, which is the element with role="slider". */
+function Slider({ className, value, defaultValue, "aria-label": label, ...props }: React.ComponentProps<typeof SliderPrimitive.Root>) {
   const thumbs = (value ?? defaultValue ?? [0]).length;
   return (
     <SliderPrimitive.Root
@@ -19,6 +20,7 @@ function Slider({ className, value, defaultValue, ...props }: React.ComponentPro
       {Array.from({ length: thumbs }).map((_, i) => (
         <SliderPrimitive.Thumb
           key={i}
+          aria-label={label}
           className="block size-5 cursor-grab rounded-full border-2 border-lavender bg-ink shadow-[0_0_0_6px_rgba(167,139,250,0.15)] transition focus-visible:outline-none focus-visible:shadow-[0_0_0_8px_rgba(167,139,250,0.3)] active:cursor-grabbing"
         />
       ))}

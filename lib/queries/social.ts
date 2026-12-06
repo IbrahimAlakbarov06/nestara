@@ -5,14 +5,12 @@ import {
   comment,
   conversation,
   conversationParticipant,
-  groupMembership,
   message,
   post,
   postLike,
   studentProfile,
-  studyGroup,
 } from "@/lib/db/schema";
-import type { Comment, Conversation, Post, Student, StudyGroup } from "@/lib/types";
+import type { Comment, Conversation, Post, Student } from "@/lib/types";
 import { toStudent } from "./students";
 
 /* ───────── Community ───────── */
@@ -62,34 +60,6 @@ export async function listPosts(viewerProfileId: string | null): Promise<{ posts
     : [];
 
   return { posts, authors };
-}
-
-/* ───────── Study groups ───────── */
-
-export async function listStudyGroups(viewerProfileId: string | null): Promise<{ groups: StudyGroup[]; joined: string[] }> {
-  const memberCount = sql<number>`(select count(*)::int from ${groupMembership} where ${groupMembership.groupId} = ${studyGroup.id})`;
-  const rows = await db.select({ g: studyGroup, members: memberCount }).from(studyGroup).orderBy(asc(studyGroup.createdAt));
-  const joined = viewerProfileId
-    ? (await db.select({ id: groupMembership.groupId }).from(groupMembership).where(eq(groupMembership.profileId, viewerProfileId))).map((r) => r.id)
-    : [];
-  return {
-    joined,
-    groups: rows.map(({ g, members }) => ({
-      id: g.id,
-      title: g.title,
-      exam: g.exam,
-      target: g.target,
-      level: g.level,
-      schedule: g.schedule,
-      mode: g.mode,
-      city: g.city ?? undefined,
-      members: g.baseMembers + members,
-      capacity: g.capacity,
-      next: g.nextSession,
-      description: g.description,
-      hostId: g.hostId,
-    })),
-  };
 }
 
 /* ───────── Messages ───────── */

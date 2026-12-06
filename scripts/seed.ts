@@ -6,9 +6,29 @@
  *   npm run db:seed      (reads .env.local)
  */
 import { db } from "../lib/db";
-import { comment, post, studentProfile, studyGroup } from "../lib/db/schema";
+import { comment, conversation, groupMembership, message, post, studentProfile, studyGroup, studySession } from "../lib/db/schema";
+import { COUNTRIES, findCity } from "../lib/geo";
 import { STUDENTS } from "../lib/data/seed/students";
 import { POSTS, STUDY_GROUPS } from "../lib/data/seed/content";
+
+const countryOfCity = (city?: string) => {
+  const c = city ? findCity(null, city) : null;
+  return c ? COUNTRIES.find((x) => x.code === c.country)!.name : null;
+};
+
+const hashOf = (s: string) => [...s].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7);
+
+/** "Tue · 20:00" (Baku time, UTC+4) → the next such moment. */
+function nextOccurrence(label: string, now = new Date()): Date {
+  const days = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+  const m = /^(\w{3})\s*·\s*(\d{1,2}):(\d{2})$/.exec(label.trim());
+  const day = m ? days.indexOf(m[1]!) : 2;
+  const [h, min] = m ? [Number(m[2]), Number(m[3])] : [19, 0];
+  const d = new Date(now);
+  d.setUTCHours(h - 4, min, 0, 0);
+  while (d.getUTCDay() !== day || d <= now) d.setUTCDate(d.getUTCDate() + 1);
+  return d;
+}
 
 /** "2h" / "48m" / "1d" → a Date that far in the past. */
 function ago(rel: string, now = Date.now()) {
@@ -79,9 +99,9 @@ async function main() {
         schedule: g.schedule,
         mode: g.mode,
         city: g.city ?? null,
-        baseMembers: g.members,
+        country: countryOfCity(g.city),
+        baseMembers: 0,
         capacity: g.capacity,
-        nextSession: g.next,
         description: g.description,
         hostId: g.hostId,
         createdAt: new Date(base + i * 60_000),
@@ -89,6 +109,36 @@ async function main() {
     )
     .onConflictDoNothing({ target: studyGroup.id })
     .returning({ id: studyGroup.id });
+
+  // Newly inserted demo groups: owner + demo members (the old headcount, within capacity),
+  // a chat with a welcome message, and two upcoming sessions.
+  const created = new Set(groups.map((g) => g.id));
+  const demoIds = STUDENTS.map((s) => s.id);
+  for (const g of STUDY_GROUPS.filter((x) => created.has(x.id))) {
+    const others = demoIds.filter((id) => id !== g.hostId).sort((a, b) => hashOf(g.id + a) - hashOf(g.id + b));
+    const members = others.slice(0, Math.max(0, Math.min(g.members, g.capacity) - 1));
+    await db
+      .insert(groupMembership)
+      .values([{ groupId: g.id, profileId: g.hostId, role: "owner" as const }, ...members.map((profileId) => ({ groupId: g.id, profileId }))])
+      .onConflictDoNothing();
+    const [conv] = await db.insert(conversation).values({ type: "group", groupId: g.id }).onConflictDoNothing().returning({ id: conversation.id });
+    if (conv) {
+      await db.insert(message).values([
+        { conversationId: conv.id, senderId: g.hostId, body: "Welcome to the group! Introduce yourself and tell us your exam date. 👋", createdAt: new Date(Date.now() - 2 * 86_400_000) },
+        ...(members[0] ? [{ conversationId: conv.id, senderId: members[0], body: "Hi all! Aiming for the same target — see you at the next session.", createdAt: new Date(Date.now() - 86_400_000) }] : []),
+      ]);
+    }
+    const first = nextOccurrence(g.next);
+    await db.insert(studySession).values(
+      [0, 7].map((days) => ({
+        groupId: g.id,
+        startsAt: new Date(first.getTime() + days * 86_400_000),
+        durationMinutes: 90,
+        topic: days === 0 ? "Warm-up + timed practice" : "Mock test review",
+        location: g.mode !== "Online" && g.city ? `${g.city} · café (address in chat)` : null,
+      }))
+    );
+  }
 
   const posts = await db
     .insert(post)

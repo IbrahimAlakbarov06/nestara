@@ -123,29 +123,52 @@ export const connection = pgTable(
   ]
 );
 
+export const groupVisibility = ["public", "private"] as const;
+export const memberRole = ["owner", "member"] as const;
+export const memberStatus = ["active", "requested"] as const;
+
+/**
+ * A study group. `host_id` is the owner (the creator, or whoever ownership was transferred to);
+ * the owner is also a member (role "owner").
+ */
 export const studyGroup = pgTable(
   "study_group",
   {
     id: id(),
     title: text("title").notNull(),
+    description: text("description").notNull(),
     exam: text("exam").$type<Exam>().notNull(),
+    examName: text("exam_name"), // custom exam name when exam = "Other"
     target: text("target").notNull(),
     level: text("level").$type<Level>().notNull(),
     schedule: text("schedule").$type<Schedule>().notNull(),
-    mode: text("mode").$type<StudyMode>().notNull(),
-    city: text("city"),
-    baseMembers: integer("base_members").notNull().default(0), // seeded headcount; real members are added on top
+    mode: text("mode").$type<StudyMode>().notNull(), // Online | Offline | Both (hybrid)
+    city: text("city"), // required when offline / hybrid (stored like profiles: English name or free text)
+    country: text("country"),
+    meetingLink: text("meeting_link"), // members only
     capacity: integer("capacity").notNull(),
-    nextSession: text("next_session").notNull(), // "Tue · 20:00"
-    description: text("description").notNull(),
+    visibility: text("visibility").$type<(typeof groupVisibility)[number]>().notNull().default("public"),
     hostId: text("host_id")
       .notNull()
       .references(() => studentProfile.id, { onDelete: "cascade" }),
+    /** @deprecated Fake seeded headcount; now 0 (real members only). Drop after the next deploy. */
+    baseMembers: integer("base_members").notNull().default(0),
+    /** @deprecated Replaced by study_session. Drop after the next deploy. */
+    nextSession: text("next_session").notNull().default(""),
     createdAt: createdAt(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .defaultNow()
+      .$onUpdate(() => new Date())
+      .notNull(),
   },
-  (t) => [index("study_group_exam_idx").on(t.exam), index("study_group_host_idx").on(t.hostId)]
+  (t) => [
+    index("study_group_exam_idx").on(t.exam),
+    index("study_group_host_idx").on(t.hostId),
+    check("study_group_capacity", sql`${t.capacity} between 2 and 50`),
+  ]
 );
 
+/** Membership, incl. pending requests to private groups (status "requested"). */
 export const groupMembership = pgTable(
   "group_membership",
   {
@@ -155,9 +178,32 @@ export const groupMembership = pgTable(
     profileId: text("profile_id")
       .notNull()
       .references(() => studentProfile.id, { onDelete: "cascade" }),
+    role: text("role").$type<(typeof memberRole)[number]>().notNull().default("member"),
+    status: text("status").$type<(typeof memberStatus)[number]>().notNull().default("active"),
+    createdAt: createdAt(), // joined / requested at
+  },
+  (t) => [
+    primaryKey({ columns: [t.groupId, t.profileId] }),
+    index("group_membership_profile_idx").on(t.profileId),
+    index("group_membership_group_status_idx").on(t.groupId, t.status),
+  ]
+);
+
+export const studySession = pgTable(
+  "study_session",
+  {
+    id: id(),
+    groupId: text("group_id")
+      .notNull()
+      .references(() => studyGroup.id, { onDelete: "cascade" }),
+    startsAt: timestamp("starts_at", { withTimezone: true }).notNull(),
+    durationMinutes: integer("duration_minutes").notNull(),
+    topic: text("topic").notNull(),
+    location: text("location"), // offline / hybrid
+    link: text("link"), // online (members only)
     createdAt: createdAt(),
   },
-  (t) => [primaryKey({ columns: [t.groupId, t.profileId] }), index("group_membership_profile_idx").on(t.profileId)]
+  (t) => [index("study_session_group_starts_idx").on(t.groupId, t.startsAt), check("study_session_duration", sql`${t.durationMinutes} between 15 and 480`)]
 );
 
 export const post = pgTable(
@@ -219,10 +265,13 @@ export const conversation = pgTable(
   "conversation",
   {
     id: id(),
+    /** "direct" (1:1, participants rows) or "group" (a study group's chat; access = active membership). */
+    type: text("type").$type<"direct" | "group">().notNull().default("direct"),
+    groupId: text("group_id").references(() => studyGroup.id, { onDelete: "cascade" }),
     createdAt: createdAt(),
     lastMessageAt: timestamp("last_message_at", { withTimezone: true }).defaultNow().notNull(),
   },
-  (t) => [index("conversation_last_message_idx").on(t.lastMessageAt)]
+  (t) => [index("conversation_last_message_idx").on(t.lastMessageAt), uniqueIndex("conversation_group_uq").on(t.groupId)]
 );
 
 export const conversationParticipant = pgTable(
@@ -272,6 +321,11 @@ export const studentProfileRelations = relations(studentProfile, ({ one, many })
 export const studyGroupRelations = relations(studyGroup, ({ one, many }) => ({
   host: one(studentProfile, { fields: [studyGroup.hostId], references: [studentProfile.id] }),
   memberships: many(groupMembership),
+  sessions: many(studySession),
+}));
+
+export const studySessionRelations = relations(studySession, ({ one }) => ({
+  group: one(studyGroup, { fields: [studySession.groupId], references: [studyGroup.id] }),
 }));
 
 export const groupMembershipRelations = relations(groupMembership, ({ one }) => ({

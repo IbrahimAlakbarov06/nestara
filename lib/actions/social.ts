@@ -8,12 +8,10 @@ import {
   connection,
   conversation,
   conversationParticipant,
-  groupMembership,
   message,
   post,
   postLike,
   studentProfile,
-  studyGroup,
 } from "@/lib/db/schema";
 import { AUTO_REPLIES, COMMUNITY_GROUP_IDS, TOPICS } from "@/lib/data/content";
 import { listConversations } from "@/lib/queries/social";
@@ -22,34 +20,6 @@ import type { Comment, Conversation, Message, Post, Student } from "@/lib/types"
 import { fail, ok, run, type ActionResult } from "./result";
 
 const id = z.string().min(1).max(64);
-
-/* ───────── Study groups ───────── */
-
-export async function toggleGroupMembership(groupId: string): Promise<ActionResult<{ joined: boolean; members: number }>> {
-  return run<{ joined: boolean; members: number }>(async () => {
-    const viewer = await requireMember();
-    const gid = id.safeParse(groupId);
-    if (!gid.success) return fail("invalid");
-
-    return db.transaction(async (tx): Promise<ActionResult<{ joined: boolean; members: number }>> => {
-      // Lock the group row so concurrent joins can't overshoot capacity.
-      const [g] = await tx.select().from(studyGroup).where(eq(studyGroup.id, gid.data)).for("update").limit(1);
-      if (!g) return fail("notFound");
-      const count = async () =>
-        g.baseMembers + (await tx.select({ n: sql<number>`count(*)::int` }).from(groupMembership).where(eq(groupMembership.groupId, g.id)))[0]!.n;
-
-      const removed = await tx
-        .delete(groupMembership)
-        .where(and(eq(groupMembership.groupId, g.id), eq(groupMembership.profileId, viewer.profileId)))
-        .returning();
-      if (removed.length) return ok({ joined: false, members: await count() });
-
-      if ((await count()) >= g.capacity) return fail("full");
-      await tx.insert(groupMembership).values({ groupId: g.id, profileId: viewer.profileId }).onConflictDoNothing();
-      return ok({ joined: true, members: await count() });
-    });
-  });
-}
 
 /* ───────── Community ───────── */
 
@@ -81,13 +51,13 @@ export async function createPost(input: z.input<typeof postSchema>): Promise<Act
   });
 }
 
-export async function deletePost(postId: string): Promise<ActionResult> {
+export async function deletePost(postId: string): Promise<ActionResult<true>> {
   return run(async () => {
     const viewer = await requireMember();
     const pid = id.safeParse(postId);
     if (!pid.success) return fail("invalid");
     const del = await db.delete(post).where(and(eq(post.id, pid.data), eq(post.authorId, viewer.profileId))).returning({ id: post.id });
-    return del.length ? ok(null) : fail("forbidden");
+    return del.length ? ok(true) : fail("forbidden");
   });
 }
 
@@ -123,7 +93,7 @@ export async function addComment(postId: string, text: string): Promise<ActionRe
   });
 }
 
-export async function deleteComment(commentId: string): Promise<ActionResult> {
+export async function deleteComment(commentId: string): Promise<ActionResult<true>> {
   return run(async () => {
     const viewer = await requireMember();
     const cid = id.safeParse(commentId);
@@ -132,7 +102,7 @@ export async function deleteComment(commentId: string): Promise<ActionResult> {
       .delete(comment)
       .where(and(eq(comment.id, cid.data), eq(comment.authorId, viewer.profileId)))
       .returning({ id: comment.id });
-    return del.length ? ok(null) : fail("forbidden");
+    return del.length ? ok(true) : fail("forbidden");
   });
 }
 

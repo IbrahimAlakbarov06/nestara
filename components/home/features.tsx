@@ -5,12 +5,13 @@ import { motion } from "motion/react";
 import { ArrowUpRight, BookOpenCheck, Home, Users } from "lucide-react";
 import { Reveal, EASE } from "@/components/shared/reveal";
 import { SmartImage } from "@/components/shared/smart-image";
-import { useI18n } from "@/lib/i18n";
+import { fmt, useI18n } from "@/lib/i18n";
 import { SCENES } from "@/lib/images";
 import { cn } from "@/lib/utils";
 import { tight } from "@/components/shared/tight";
 
-export function Features() {
+/** `groups` = real number of study groups (shown on the Study Buddy card). */
+export function Features({ groups }: { groups: number }) {
   const { t } = useI18n();
   const items = [
     { href: "/roommates", icon: Home, img: SCENES.apartment, ...t.features.roommates, className: "md:row-span-2 md:min-h-[620px]", tag: "01" },
@@ -49,7 +50,12 @@ export function Features() {
                 <span className="glass grid size-12 place-items-center rounded-2xl">
                   <it.icon className="size-5 text-lavender" />
                 </span>
-                <span className="font-mono text-xs tracking-[0.2em] text-white/50">{it.tag}</span>
+                <span className="flex items-center gap-2">
+                  {it.href === "/study-buddy" && groups > 0 && (
+                    <span className="glass rounded-full px-3 py-1 text-[12px] font-semibold text-lavender-2">{fmt(t.study.groupsCount, { n: groups })}</span>
+                  )}
+                  <span className="font-mono text-xs tracking-[0.2em] text-white/50">{it.tag}</span>
+                </span>
               </div>
               <div>
                 <h3 className="display text-[clamp(1.8rem,3.4vw,3rem)]">{it.title}</h3>

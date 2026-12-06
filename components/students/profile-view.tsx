@@ -11,15 +11,16 @@ import { SmartImage } from "@/components/shared/smart-image";
 import { Button } from "@/components/ui/button";
 import { ConnectButton } from "./connect-button";
 import { GenderTag } from "./gender-tag";
+import { ExamBadge } from "@/components/study/shared";
 import { StudentCard } from "./student-card";
 import { EASE, Reveal } from "@/components/shared/reveal";
 import { CityCover, CoverCredit } from "@/components/shared/city-cover";
 import { cityLabel, countryLabel } from "@/lib/geo";
 import { useI18n } from "@/lib/i18n";
 import { euro, formatMonth, initials } from "@/lib/utils";
-import type { Student } from "@/lib/types";
+import type { Student, StudyGroup } from "@/lib/types";
 
-export function ProfileView({ student: s, others }: { student: Student; others: Student[] }) {
+export function ProfileView({ student: s, others, groups }: { student: Student; others: Student[]; groups: StudyGroup[] }) {
   const { t, lang } = useI18n();
   const router = useRouter();
 
@@ -162,11 +163,33 @@ export function ProfileView({ student: s, others }: { student: Student; others: 
                 </div>
                 <div className="mt-5 grid grid-cols-2 gap-2 text-[13px]">
                   <span className="flex items-center gap-1.5 rounded-xl bg-white/[0.04] px-3 py-2"><BookOpen className="size-3.5 text-lavender" /> {s.study.schedule}</span>
-                  <span className="flex items-center gap-1.5 rounded-xl bg-white/[0.04] px-3 py-2"><Wifi className="size-3.5 text-lavender" /> {s.study.mode}</span>
+                  <span className="flex items-center gap-1.5 rounded-xl bg-white/[0.04] px-3 py-2"><Wifi className="size-3.5 text-lavender" /> {t.study.modes[s.study.mode]}</span>
                 </div>
                 <Button asChild variant="secondary" size="sm" className="mt-4 w-full">
                   <Link href="/study-buddy"><Target /> {t.nav.study}</Link>
                 </Button>
+              </Reveal>
+            )}
+            {groups.length > 0 && (
+              <Reveal delay={0.25} className="card rounded-[30px] p-6" data-testid="profile-groups">
+                <p className="eyebrow">
+                  ✦ {t.study.profileGroups} · {groups.length}
+                </p>
+                <ul className="mt-4 space-y-2.5">
+                  {groups.map((g) => (
+                    <li key={g.id}>
+                      <Link href={`/study-buddy/${g.id}`} className="group flex items-center gap-3 rounded-2xl bg-white/[0.03] p-3 transition hover:bg-white/[0.06]">
+                        <ExamBadge g={g} className="shrink-0 px-2 py-1 text-[11px]" />
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate text-sm font-semibold group-hover:text-lavender-2">{g.title}</span>
+                          <span className="block text-[11.5px] text-muted">
+                            {g.members}/{g.capacity} {t.study.members}
+                          </span>
+                        </span>
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
               </Reveal>
             )}
           </div>

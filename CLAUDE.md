@@ -2,12 +2,22 @@
 
 @AGENTS.md
 
-- Prototype with **no authentication** (by design). Don't add login/register/Supabase unless asked.
-- All interactive state is client-side in `lib/store.ts` (Zustand). Demo data in `lib/data/`.
-- UI strings go through `useI18n()` (`lib/i18n.tsx`) — add every new string to BOTH `en` and `az`.
+- Real product: **Neon Postgres + Drizzle + Better Auth** (self-hosted, email/password). No Supabase, NextAuth,
+  Clerk or hosted auth UIs. See README for env vars, migrate/seed and deploy.
+- Dev, Preview and Production share ONE Neon database — local testing writes production data. Clean up test users.
+- Reads: `lib/queries/*` (server-only). Writes: Server Actions in `lib/actions/*` — always Zod-validate,
+  call `requireViewer()` first, authorize, and wrap in `run()` so a missing session returns `unauthorized`.
+- Client: gate actions with `useRequireAuth()` (opens the single AuthPrompt) and await results with
+  `useServerAction()`; keep UI instant with optimistic updates. `lib/store.tsx` is a per-request client cache
+  (viewer, connection states, unread), seeded by the root layout — never a module singleton.
+- Social tables point at `student_profile` (not `user`); demo students are profiles with `user_id = NULL`.
+- Schema changes: edit `lib/db/app-schema.ts` → `npm run db:generate` → commit `drizzle/` → `npm run db:migrate`.
+  Never `drizzle-kit push` to production. `lib/db/auth-schema.ts` is generated (`npm run auth:generate`).
+- `proxy.ts` (not middleware.ts) guards /messages, /onboarding, /account; pages still call `requireUser()`.
+- UI strings go through `useI18n()` (`lib/i18n.tsx`) — add every new string to BOTH `en` and `az`; use `fmt()` for `{vars}`.
 - Visual language: deep navy + lavender/violet/orchid, `.glass`, `.card`, `.display`, `.eyebrow`, `.text-gradient`
   utilities in `app/globals.css`. Motion: use `Reveal` / `EASE` from `components/shared/reveal.tsx`.
-- Images: `SmartImage` with Unsplash ids from `lib/images.ts` (falls back to a gradient if blocked).
-- `preview/` re-bundles the same components with Vite into one HTML file; keep components free of Next-only APIs
-  other than `next/link` and `next/navigation` (`usePathname`, `useRouter`), which are shimmed there.
-- Verify with `npx tsc --noEmit` and `npm run build`.
+- Images: `SmartImage` / `Avatar` with Unsplash ids from `lib/images.ts`; a missing id renders the gradient + initials.
+- Never log or return password hashes, session tokens or secrets.
+- Verify with `rm -f tsconfig.tsbuildinfo && npx tsc --noEmit --incremental false` (the incremental cache can
+  hide errors) and `npm run build`.

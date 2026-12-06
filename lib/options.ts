@@ -15,13 +15,3 @@ export const SUGGESTED_INTERESTS = [
   "Photography", "Coffee", "Football", "Music", "Travel", "Cooking", "Film", "Startups",
   "Hiking", "Gaming", "Art", "Books", "Fitness", "Languages", "Tech", "Dance",
 ];
-
-/** The next `count` months as "YYYY-MM", starting with the current month. */
-export function upcomingMonths(count = 24, from = new Date()): string[] {
-  const out: string[] = [];
-  for (let i = 0; i < count; i++) {
-    const d = new Date(Date.UTC(from.getUTCFullYear(), from.getUTCMonth() + i, 1));
-    out.push(`${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}`);
-  }
-  return out;
-}

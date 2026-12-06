@@ -5,6 +5,7 @@ import { AnimatePresence, motion } from "motion/react";
 import { Search, SearchX, X } from "lucide-react";
 import { PageHeader } from "@/components/shared/page-header";
 import { FilterSelect, ANY } from "@/components/shared/filter-select";
+import { MonthYearPicker } from "@/components/shared/month-year-picker";
 import { Chip } from "@/components/shared/chip";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -12,10 +13,10 @@ import { StudentCard } from "./student-card";
 import { useStudents } from "./students-context";
 import { useI18n } from "@/lib/i18n";
 import { useNestara } from "@/lib/store";
-import { formatMonth, unique } from "@/lib/utils";
+import { unique } from "@/lib/utils";
 
 export function ExploreView() {
-  const { t, lang } = useI18n();
+  const { t } = useI18n();
   const students = useStudents();
   const preset = useNestara((s) => s.presetDestination);
   const setPreset = useNestara((s) => s.setPresetDestination);
@@ -36,7 +37,7 @@ export function ExploreView() {
 
   const cities = unique(students.map((s) => s.destination.city));
   const universities = unique(students.filter((s) => dest === ANY || s.destination.city === dest).map((s) => s.university));
-  const months = unique(students.map((s) => s.arrival));
+  const months = unique(students.map((s) => s.arrival).filter((m) => /^\d{4}-\d{2}$/.test(m)));
   const topInterests = useMemo(() => {
     const count: Record<string, number> = {};
     students.forEach((s) => s.interests.forEach((i) => (count[i] = (count[i] ?? 0) + 1)));
@@ -80,7 +81,10 @@ export function ExploreView() {
             </label>
             <FilterSelect label={t.explore.destination} value={dest} onChange={(v) => { setDest(v); setUni(ANY); }} anyLabel={t.explore.any} options={cities.map((c) => ({ value: c, label: c }))} />
             <FilterSelect label={t.explore.university} value={uni} onChange={setUni} anyLabel={t.explore.any} options={universities.map((u) => ({ value: u, label: u }))} />
-            <FilterSelect label={t.explore.arrival} value={arrival} onChange={setArrival} anyLabel={t.explore.any} options={months.map((m) => ({ value: m, label: formatMonth(m, lang) }))} />
+            <div>
+              <span className="mb-1.5 block px-1 font-mono text-[10px] uppercase tracking-[0.18em] text-muted-2">{t.explore.arrival}</span>
+              <MonthYearPicker value={arrival === ANY ? "" : arrival} onChange={(v) => setArrival(v || ANY)} available={months} anyLabel={t.explore.any} aria-label={t.explore.arrival} />
+            </div>
           </div>
           <div className="no-scrollbar mt-4 flex items-center gap-2 overflow-x-auto pb-0.5">
             <span className="shrink-0 pr-1 font-mono text-[10px] uppercase tracking-[0.18em] text-muted-2">{t.explore.interests}</span>

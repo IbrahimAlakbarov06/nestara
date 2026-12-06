@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Input, Textarea } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Slider } from "@/components/ui/slider";
+import { MonthYearPicker } from "@/components/shared/month-year-picker";
 import { EXAMS } from "@/lib/data/content";
 import { useI18n } from "@/lib/i18n";
 import {
@@ -22,9 +23,8 @@ import {
   SLEEP,
   SMOKING,
   SUGGESTED_INTERESTS,
-  upcomingMonths,
 } from "@/lib/options";
-import { cn, euro, formatMonth } from "@/lib/utils";
+import { cn, euro } from "@/lib/utils";
 import type { ProfileErrors, ProfileInput } from "@/lib/validation/profile";
 
 type Roommate = NonNullable<ProfileInput["roommate"]>;
@@ -99,16 +99,16 @@ export function BasicsSection({ value, set, errors }: SectionProps) {
 }
 
 export function DestinationSection({ value, set, errors }: SectionProps) {
-  const { t, lang } = useI18n();
+  const { t } = useI18n();
   const err = useErr(errors);
-  const months = upcomingMonths(30);
-  if (value.arrival && !months.includes(value.arrival)) months.unshift(value.arrival);
   return (
     <div className="grid gap-4 sm:grid-cols-2">
       <TextField label={t.onboarding.destCity} value={value.destCity} maxLength={80} placeholder={t.onboarding.destCityPlaceholder} onChange={(e) => set({ destCity: e.target.value })} error={err("destCity")} />
       <TextField label={t.onboarding.destCountry} value={value.destCountry} maxLength={80} placeholder={t.onboarding.destCountryPlaceholder} onChange={(e) => set({ destCountry: e.target.value })} error={err("destCountry")} />
       <TextField label={t.onboarding.university} value={value.university} maxLength={120} placeholder={t.onboarding.universityPlaceholder} onChange={(e) => set({ university: e.target.value })} error={err("university")} />
-      <PickSelect label={t.onboarding.arrival} value={value.arrival} options={months} onChange={(v) => set({ arrival: v })} render={(m) => formatMonth(m, lang)} error={err("arrival")} />
+      <Field label={t.onboarding.arrival} error={err("arrival")}>
+        <MonthYearPicker value={value.arrival} onChange={(v) => set({ arrival: v })} invalid={!!err("arrival")} />
+      </Field>
     </div>
   );
 }

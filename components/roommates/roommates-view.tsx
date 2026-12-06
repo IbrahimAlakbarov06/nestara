@@ -175,7 +175,7 @@ export function RoommatesView() {
                 </SheetTrigger>
                 <SheetContent side="bottom" className="p-5 pt-6">
                   <SheetTitle className="mb-5 text-lg font-bold">{t.roommates.filters}</SheetTitle>
-                  <div data-lenis-prevent className="no-scrollbar -mx-1 overflow-y-auto px-1 pb-4">{panel}</div>
+                  <div data-lenis-prevent className="no-scrollbar -mx-1 min-h-0 overflow-y-auto px-1 pb-4">{panel}</div>
                   <div className="flex gap-2 border-t border-white/10 pt-4">
                     <Button variant="ghost" onClick={() => setF(EMPTY)}>{t.explore.clear}</Button>
                     <SheetClose asChild>

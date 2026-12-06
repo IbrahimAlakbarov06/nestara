@@ -343,6 +343,12 @@ const en = {
     welcomeBack: "Welcome back, {name}!",
     error: "Something went wrong. Please try again.",
   },
+  picker: {
+    search: "Search…",
+    noResults: "Nothing found",
+    useCustom: "Use “{q}”",
+    pickMonth: "Pick a month",
+  },
   common: {
     viewProfile: "View profile",
     connect: "Connect",
@@ -716,6 +722,12 @@ const az: Dict = {
     welcome: "Nestara-ya xoş gəldin, {name}!",
     welcomeBack: "Yenidən xoş gəldin, {name}!",
     error: "Nəsə alınmadı. Yenidən yoxla.",
+  },
+  picker: {
+    search: "Axtar…",
+    noResults: "Heç nə tapılmadı",
+    useCustom: "“{q}” istifadə et",
+    pickMonth: "Ay seçin",
   },
   common: {
     viewProfile: "Profilə bax",

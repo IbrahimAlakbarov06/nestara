@@ -158,6 +158,7 @@ function UserMenu({ incoming }: { incoming: number }) {
       </Menu.Trigger>
       <Menu.Portal>
         <Menu.Content
+          data-lenis-prevent
           align="end"
           sideOffset={10}
           className="glass glass-strong z-[80] w-64 rounded-2xl p-1.5 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95"

@@ -31,13 +31,17 @@ function SelectContent({ className, children, position = "popper", ...props }: R
       <SelectPrimitive.Content
         position={position}
         sideOffset={8}
+        data-lenis-prevent
         className={cn(
-          "glass relative z-[80] max-h-80 min-w-[var(--radix-select-trigger-width)] overflow-hidden rounded-2xl p-1.5 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95",
+          "glass relative z-[80] bg-background-2/95 min-w-[var(--radix-select-trigger-width)] overflow-hidden rounded-2xl p-1.5 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95",
           className
         )}
         {...props}
       >
-        <SelectPrimitive.Viewport className="p-0.5">{children}</SelectPrimitive.Viewport>
+        <SelectPrimitive.Viewport
+          data-lenis-prevent
+          className="max-h-[min(18rem,var(--radix-select-content-available-height))] overflow-y-auto overscroll-contain p-0.5"
+        >{children}</SelectPrimitive.Viewport>
       </SelectPrimitive.Content>
     </SelectPrimitive.Portal>
   );

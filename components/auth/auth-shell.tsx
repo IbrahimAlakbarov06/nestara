@@ -6,7 +6,8 @@ import { HeroMap } from "@/components/home/hero-map";
 import { EASE } from "@/components/shared/reveal";
 import { Avatar, SmartImage } from "@/components/shared/smart-image";
 import { tight } from "@/components/shared/tight";
-import { CITY_IMAGES, PORTRAITS } from "@/lib/images";
+import { CITY_PHOTOS } from "@/lib/geo/photos";
+import { PORTRAITS } from "@/lib/images";
 import { useI18n } from "@/lib/i18n";
 
 /** Split layout for /login and /register: form on the left, cinematic city panel on the right (desktop). */
@@ -54,7 +55,7 @@ export function AuthShell({ eyebrow, title, subtitle, children }: { eyebrow: str
           className="relative hidden h-[min(680px,78svh)] overflow-hidden rounded-[34px] border border-white/10 lg:block"
         >
           <div className="@container absolute inset-0">
-            <SmartImage id={CITY_IMAGES.Berlin} alt="Berlin" w={1400} className="size-full" priority />
+            <SmartImage id={CITY_PHOTOS.berlin?.id} alt="Berlin" w={1400} className="size-full" priority />
           </div>
           <div className="absolute inset-0 bg-gradient-to-t from-background via-background/55 to-background/10" />
           <HeroMap className="absolute inset-0 size-full opacity-60 mix-blend-screen" />

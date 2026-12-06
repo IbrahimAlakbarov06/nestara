@@ -317,6 +317,9 @@ const en = {
     basicsDone: "You're on Nestara now 🎉",
     basicsDoneDesc: "Other students can find you in Explore. The next steps are optional.",
     gender: "Gender",
+    otherHint: "Not in the list? Type it and pick “Use …”.",
+    cityFreeHint: "Type your city and pick “Use …”.",
+    universitySearch: "Search or type your university…",
     errors: {
       required: "This field is required",
       tooLong: "That's too long",
@@ -405,6 +408,7 @@ const en = {
     pickMonth: "Pick a month",
   },
   common: {
+    photo: "Photo:",
     viewProfile: "View profile",
     connect: "Connect",
     pending: "Requested",
@@ -752,6 +756,9 @@ const az: Dict = {
     basicsDone: "Artıq Nestara-dasan 🎉",
     basicsDoneDesc: "Digər tələbələr səni Kəşf et bölməsində tapa bilər. Növbəti addımlar istəyə bağlıdır.",
     gender: "Cins",
+    otherHint: "Siyahıda yoxdur? Yaz və “… istifadə et” seç.",
+    cityFreeHint: "Şəhərini yaz və “… istifadə et” seç.",
+    universitySearch: "Universitetini axtar və ya yaz…",
     errors: {
       required: "Bu xana mütləqdir",
       tooLong: "Çox uzundur",
@@ -840,6 +847,7 @@ const az: Dict = {
     pickMonth: "Ay seçin",
   },
   common: {
+    photo: "Foto:",
     viewProfile: "Profilə bax",
     connect: "Əlaqə qur",
     pending: "Göndərildi",

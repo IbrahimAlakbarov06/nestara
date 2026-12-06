@@ -18,6 +18,7 @@ import { useRequireAuth } from "@/components/auth/auth-prompt";
 import { useServerAction } from "@/components/auth/use-action";
 import { toggleGroupMembership } from "@/lib/actions/social";
 import { fmt, useI18n } from "@/lib/i18n";
+import { cityLabel } from "@/lib/geo";
 import { cn, unique } from "@/lib/utils";
 import { toast } from "sonner";
 import type { Exam, Level, Schedule, StudyMode, StudyGroup, Student } from "@/lib/types";
@@ -256,7 +257,7 @@ function GroupCard({
 }
 
 function PartnerCard({ s, i }: { s: Student; i: number }) {
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
   const st = s.study!;
   return (
     <motion.article
@@ -271,7 +272,7 @@ function PartnerCard({ s, i }: { s: Student; i: number }) {
         <Avatar id={s.photo} name={s.name} className="size-12" />
         <div className="min-w-0">
           <p className="truncate font-semibold">{s.name}</p>
-          <p className="truncate text-xs text-muted">→ {s.destination.city} · {s.university}</p>
+          <p className="truncate text-xs text-muted">→ {cityLabel(s.destination.country, s.destination.city, lang)} · {s.university}</p>
         </div>
       </Link>
       <div className="mt-4 flex items-end justify-between rounded-2xl border border-white/[0.07] bg-white/[0.03] p-3.5">

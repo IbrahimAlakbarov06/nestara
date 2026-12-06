@@ -17,6 +17,7 @@ import { useServerAction } from "@/components/auth/use-action";
 import { addComment, createPost, deleteComment, deletePost, togglePostLike } from "@/lib/actions/social";
 import { COMMUNITY_GROUPS, TOPICS } from "@/lib/data/content";
 import { useI18n } from "@/lib/i18n";
+import { cityLabel } from "@/lib/geo";
 import { useViewer } from "@/lib/store";
 import { cn, formatMonth, timeAgo } from "@/lib/utils";
 import type { Comment, Post, Topic } from "@/lib/types";
@@ -151,7 +152,7 @@ export function CommunityView({ initialPosts }: { initialPosts: Post[] }) {
                     <Avatar id={s.photo} name={s.name} className="size-9" />
                     <span className="min-w-0 flex-1">
                       <span className="block truncate text-[13px] font-semibold group-hover:text-lavender">{s.name}</span>
-                      <span className="block truncate text-[11.5px] text-muted-2">→ {s.destination.city}</span>
+                      <span className="block truncate text-[11.5px] text-muted-2">→ {cityLabel(s.destination.country, s.destination.city, lang)}</span>
                     </span>
                     <span className="font-mono text-[10.5px] text-lavender">{formatMonth(s.arrival, lang)}</span>
                   </Link>

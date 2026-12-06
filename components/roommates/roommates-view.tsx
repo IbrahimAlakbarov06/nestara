@@ -6,7 +6,8 @@ import { AnimatePresence, motion } from "motion/react";
 import { BadgeCheck, CalendarDays, GraduationCap, Home, MapPin, SlidersHorizontal, SearchX, Wallet } from "lucide-react";
 import { PageHeader } from "@/components/shared/page-header";
 import { AppearCta } from "@/components/profile/appear-cta";
-import { FilterSelect, ANY } from "@/components/shared/filter-select";
+import { FilterCombo, ANY } from "@/components/shared/filter-select";
+import { cityFilterOptions, cityLabel, countryFilterOptions, countryLabel, plainOptions } from "@/lib/geo";
 import { MonthYearPicker } from "@/components/shared/month-year-picker";
 import { Chip } from "@/components/shared/chip";
 import { SmartImage } from "@/components/shared/smart-image";
@@ -101,7 +102,7 @@ export function RoommatesView() {
   const set = <K extends keyof Filters>(k: K, v: Filters[K]) => setF((x) => ({ ...x, [k]: v }));
 
   const countries = unique(POOL.map((s) => s.destination.country));
-  const cities = unique(POOL.filter((s) => f.country === ANY || s.destination.country === f.country).map((s) => s.destination.city));
+  const cities = POOL.filter((s) => f.country === ANY || s.destination.country === f.country).map((s) => s.destination);
   const unis = unique(POOL.filter((s) => f.city === ANY || s.destination.city === f.city).map((s) => s.university));
   const months = unique(POOL.map((s) => s.arrival).filter((m) => /^\d{4}-\d{2}$/.test(m)));
 
@@ -151,9 +152,9 @@ export function RoommatesView() {
         )}
       </div>
       <div className="grid gap-3">
-        <FilterSelect label={t.roommates.country} value={f.country} onChange={(v) => setF((x) => ({ ...x, country: v, city: ANY, uni: ANY }))} anyLabel={t.explore.any} options={countries.map((c) => ({ value: c, label: c }))} />
-        <FilterSelect label={t.roommates.city} value={f.city} onChange={(v) => setF((x) => ({ ...x, city: v, uni: ANY }))} anyLabel={t.explore.any} options={cities.map((c) => ({ value: c, label: c }))} />
-        <FilterSelect label={t.explore.university} value={f.uni} onChange={(v) => set("uni", v)} anyLabel={t.explore.any} options={unis.map((c) => ({ value: c, label: c }))} />
+        <FilterCombo label={t.roommates.country} value={f.country} onChange={(v) => setF((x) => ({ ...x, country: v, city: ANY, uni: ANY }))} anyLabel={t.explore.any} options={countryFilterOptions(countries, lang)} />
+        <FilterCombo label={t.roommates.city} value={f.city} onChange={(v) => setF((x) => ({ ...x, city: v, uni: ANY }))} anyLabel={t.explore.any} options={cityFilterOptions(cities, lang)} />
+        <FilterCombo label={t.explore.university} value={f.uni} onChange={(v) => set("uni", v)} anyLabel={t.explore.any} options={plainOptions(unis)} />
         <div>
           <span className="mb-1.5 block px-1 font-mono text-[10px] uppercase tracking-[0.18em] text-muted-2">{t.explore.arrival}</span>
           <MonthYearPicker value={f.arrival === ANY ? "" : f.arrival} onChange={(v) => set("arrival", v || ANY)} available={months} anyLabel={t.explore.any} aria-label={t.explore.arrival} />
@@ -338,7 +339,7 @@ function RoommateCard({ s, score, i }: { s: Student; score: number; i: number })
         </div>
 
         <div className="mt-3 grid grid-cols-2 gap-2 text-[12.5px] text-muted">
-          <p className="flex items-center gap-1.5"><MapPin className="size-3.5 text-orchid" /> {s.destination.city}, {s.destination.country}</p>
+          <p className="flex items-center gap-1.5"><MapPin className="size-3.5 text-orchid" /> {cityLabel(s.destination.country, s.destination.city, lang)}, {countryLabel(s.destination.country, lang)}</p>
           <p className="flex items-center gap-1.5"><CalendarDays className="size-3.5 text-lavender" /> {formatMonth(s.arrival, lang)}</p>
           <p className="flex items-center gap-1.5"><Home className="size-3.5 text-lavender" /> {r.accommodation}</p>
           <p className="flex items-center gap-1.5"><Wallet className="size-3.5 text-lavender" /> {r.smoking}</p>

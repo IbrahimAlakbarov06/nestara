@@ -23,22 +23,7 @@ export const PORTRAITS = {
   daniel: "1763575647770-863b4822d7e5",
 } as const;
 
-export const CITY_IMAGES: Record<string, string> = {
-  Istanbul: "1524231757912-21f4fe3a7200",
-  Berlin: "1587330979470-3595ac045ab0",
-  Warsaw: "1607427293702-036933bbf746",
-  Budapest: "1616432902940-b7a1acbc60b3",
-  Prague: "1564511287568-54483b52a35e",
-  Milan: "1610016302534-6f67f1c968d8",
-  Vienna: "1516550893923-42d28e5677af",
-  London: "1513635269975-59663e0ac1ad",
-  Baku: "1596306499398-8d88944a5ec4",
-  Ankara: "1605259386010-d7003729af98",
-  Toronto: "1543962226-818f4301073f",
-  Seoul: "1546874177-9e664107314e",
-  Barcelona: "1583422409516-2895a77efded",
-  Rome: "1552832230-c0197dd311b5",
-};
+// City and country photos live in lib/geo/photos.ts (with Unsplash attribution).
 
 export const SCENES = {
   friends: "1543269865-cbf427effbad",

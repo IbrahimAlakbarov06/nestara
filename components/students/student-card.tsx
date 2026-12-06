@@ -7,6 +7,7 @@ import { SmartImage } from "@/components/shared/smart-image";
 import { Button } from "@/components/ui/button";
 import { ConnectButton } from "./connect-button";
 import { useI18n } from "@/lib/i18n";
+import { cityLabel } from "@/lib/geo";
 import { formatMonth, initials } from "@/lib/utils";
 import type { Student } from "@/lib/types";
 import { EASE } from "@/components/shared/reveal";
@@ -28,7 +29,7 @@ export function StudentCard({ s, i = 0 }: { s: Student; i?: number }) {
         </div>
         <div className="absolute inset-0 bg-gradient-to-t from-[#0c1030] via-[#0c1030]/30 to-transparent" />
         <span className="glass absolute left-3 top-3 flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[11.5px] font-medium">
-          <Plane className="size-3.5 text-orchid" /> {s.from ? `${s.from.split(",")[0]} → ` : "→ "}{s.destination.city}
+          <Plane className="size-3.5 text-orchid" /> {s.from ? `${s.from.split(",")[0]} → ` : "→ "}{cityLabel(s.destination.country, s.destination.city, lang)}
         </span>
         <div className="absolute inset-x-4 bottom-3">
           <h3 className="flex items-center gap-1.5 text-xl font-bold tracking-tight">

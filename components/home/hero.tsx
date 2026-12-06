@@ -10,7 +10,8 @@ import { EASE } from "@/components/shared/reveal";
 import { HeroMap } from "./hero-map";
 import { useI18n } from "@/lib/i18n";
 import { PORTRAITS } from "@/lib/images";
-import { DESTINATIONS } from "@/lib/data/content";
+import { HERO_TICKER } from "@/lib/data/content";
+import { cityLabel, countryLabel } from "@/lib/geo";
 import { tight } from "@/components/shared/tight";
 
 function SplitWords({ text, delay = 0, className }: { text: string; delay?: number; className?: string }) {
@@ -226,10 +227,10 @@ export function Hero() {
       <div className="relative border-y border-white/[0.06] bg-white/[0.015] py-4">
         <div className="mask-fade-x flex overflow-hidden">
           <div className="animate-marquee flex shrink-0 gap-10 pr-10 font-mono text-[12px] uppercase tracking-[0.22em] text-muted-2 [--marquee-duration:55s]">
-            {[...DESTINATIONS, ...DESTINATIONS].map((d, i) => (
+            {[...HERO_TICKER, ...HERO_TICKER].map((d, i) => (
               <span key={i} className="flex items-center gap-3 whitespace-nowrap">
-                <span className="text-violet">✦</span> {d.city}
-                <span className="text-white/20">{d.country}</span>
+                <span className="text-violet">✦</span> {cityLabel(d.country, d.city, lang)}
+                <span className="text-white/20">{countryLabel(d.country, lang)}</span>
               </span>
             ))}
           </div>

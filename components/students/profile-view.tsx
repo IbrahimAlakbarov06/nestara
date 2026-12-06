@@ -13,7 +13,8 @@ import { ConnectButton } from "./connect-button";
 import { GenderTag } from "./gender-tag";
 import { StudentCard } from "./student-card";
 import { EASE, Reveal } from "@/components/shared/reveal";
-import { CITY_IMAGES } from "@/lib/images";
+import { CityCover, CoverCredit } from "@/components/shared/city-cover";
+import { cityLabel, countryLabel } from "@/lib/geo";
 import { useI18n } from "@/lib/i18n";
 import { euro, formatMonth, initials } from "@/lib/utils";
 import type { Student } from "@/lib/types";
@@ -24,11 +25,13 @@ export function ProfileView({ student: s, others }: { student: Student; others: 
 
   const similar = others.filter((x) => x.id !== s.id && x.destination.city === s.destination.city).slice(0, 3);
   const more = similar.length ? similar : others.filter((x) => x.id !== s.id).slice(0, 3);
-  const cityImg = CITY_IMAGES[s.destination.city] ?? CITY_IMAGES.Istanbul;
+
+  const destCity = cityLabel(s.destination.country, s.destination.city, lang);
+  const destCountry = countryLabel(s.destination.country, lang);
 
   const facts = [
     { icon: Plane, label: t.common.from, value: s.from || "—" },
-    { icon: MapPin, label: t.explore.destination, value: [s.destination.city, s.destination.country].filter(Boolean).join(", ") },
+    { icon: MapPin, label: t.explore.destination, value: [destCity, destCountry].filter(Boolean).join(", ") },
     { icon: GraduationCap, label: t.explore.university, value: s.university },
     { icon: CalendarDays, label: t.common.arriving, value: formatMonth(s.arrival, lang) },
   ];
@@ -38,7 +41,7 @@ export function ProfileView({ student: s, others }: { student: Student; others: 
       {/* Cinematic cover */}
       <div className="relative h-[52vh] min-h-[380px] overflow-hidden">
         <motion.div initial={{ scale: 1.15 }} animate={{ scale: 1 }} transition={{ duration: 2.2, ease: EASE }} className="@container absolute inset-0">
-          <SmartImage id={cityImg} alt={s.destination.city} w={1800} className="size-full" priority />
+          <CityCover country={s.destination.country} city={s.destination.city} label={destCity} showLabel={false} w={1800} className="size-full" priority />
         </motion.div>
         <div className="absolute inset-0 bg-gradient-to-t from-background via-background/60 to-background/10" />
         <div className="absolute inset-0 bg-[radial-gradient(60%_80%_at_80%_0%,rgba(139,92,246,0.35),transparent)]" />
@@ -48,8 +51,9 @@ export function ProfileView({ student: s, others }: { student: Student; others: 
           transition={{ duration: 1.2, delay: 0.2, ease: EASE }}
           className="display pointer-events-none absolute bottom-6 right-5 text-[clamp(4rem,14vw,11rem)] text-white/10 md:right-10"
         >
-          {s.destination.city}
+          {destCity}
         </motion.p>
+        <CoverCredit country={s.destination.country} city={s.destination.city} className="absolute right-5 top-24 z-10 md:right-8" />
         <div className="absolute left-5 top-24 md:left-8">
           <Button variant="secondary" size="sm" onClick={() => router.back()} className="backdrop-blur">
             <ArrowLeft /> {t.common.back}
@@ -171,7 +175,7 @@ export function ProfileView({ student: s, others }: { student: Student; others: 
         <div className="mt-20">
           <Reveal>
             <p className="eyebrow">✦ {t.common.similar}</p>
-            <h2 className="display mt-4 text-[clamp(2rem,4vw,3rem)]">{s.destination.city}</h2>
+            <h2 className="display mt-4 text-[clamp(2rem,4vw,3rem)]">{destCity}</h2>
           </Reveal>
           <div className="mt-8 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
             {more.map((x, i) => (

@@ -30,11 +30,24 @@ export async function login(page: Page, email: string, password = PASSWORD) {
 export interface Basics {
   name: string;
   gender?: "Female" | "Male" | "Prefer not to say";
-  fromCity?: string;
   fromCountry?: string;
-  destCity?: string;
+  fromCity?: string;
   destCountry?: string;
+  destCity?: string;
   university?: string;
+}
+
+/**
+ * Pick a value in a combobox (cmdk): open it by its label, type `search`, choose the option
+ * whose text matches `option` — or, with `custom`, the "Use “…”" row for a free-text value.
+ */
+export async function pickCombo(page: Page, label: string, search: string, option?: string | RegExp, custom = false) {
+  await page.getByLabel(label, { exact: true }).click();
+  const input = page.getByPlaceholder(/^(Search|Axtar)/).last();
+  await input.fill(search);
+  if (custom) await page.getByRole("option", { name: new RegExp(`Use “${search}”`) }).click();
+  else await page.getByRole("option", { name: option ?? new RegExp(search, "i") }).first().click();
+  await expect(input).toBeHidden();
 }
 
 /** Fill both required onboarding steps (About you → Where you're going). */
@@ -43,14 +56,14 @@ export async function completeBasics(page: Page, b: Basics) {
   await expect(page.getByRole("button", { name: "Skip for now" })).toHaveCount(0);
   await page.getByLabel("Full name").fill(b.name);
   await page.getByRole("button", { name: b.gender ?? "Female", exact: true }).click();
-  await page.getByLabel("Home city").fill(b.fromCity ?? "Baku");
-  await page.getByLabel("Home country").fill(b.fromCountry ?? "Azerbaijan");
+  await pickCombo(page, "Home country", b.fromCountry ?? "Azerbaijan");
+  await pickCombo(page, "Home city", b.fromCity ?? "Baku");
   await page.getByRole("button", { name: "Continue" }).click();
 
   await expect(page.getByRole("button", { name: "Skip for now" })).toHaveCount(0);
-  await page.getByLabel("Destination city").fill(b.destCity ?? "Riga");
-  await page.getByLabel("Destination country").fill(b.destCountry ?? "Latvia");
-  await page.getByLabel("Target university").fill(b.university ?? "Riga Technical University");
+  await pickCombo(page, "Destination country", b.destCountry ?? "Latvia");
+  await pickCombo(page, "Destination city", b.destCity ?? "Riga");
+  await pickCombo(page, "Target university", b.university ?? "Riga Technical", /Riga Technical University/);
   await pickArrival(page);
   await page.getByRole("button", { name: "Continue" }).click();
   await expect(page.getByText("You're on Nestara now")).toBeVisible();

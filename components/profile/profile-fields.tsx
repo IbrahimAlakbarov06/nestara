@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useId, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { Plus } from "lucide-react";
 import { Chip } from "@/components/shared/chip";
@@ -10,6 +10,8 @@ import { Button } from "@/components/ui/button";
 import { Input, Textarea } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Slider } from "@/components/ui/slider";
+import { Combobox } from "@/components/ui/combobox";
+import { cityOptions, countryOptions, findCity, findCountry, universityOptions } from "@/lib/geo";
 import { MonthYearPicker } from "@/components/shared/month-year-picker";
 import { EXAMS } from "@/lib/data/content";
 import { useI18n } from "@/lib/i18n";
@@ -79,6 +81,76 @@ function PickSelect<T extends string>({
   );
 }
 
+/** Country → city (→ university) comboboxes. Anything missing from the list can be typed ("Use “…”"). */
+function PlaceFields({
+  country,
+  city,
+  university,
+  onChange,
+  labels,
+  errors,
+}: {
+  country: string;
+  city: string;
+  university?: string;
+  onChange: (p: { country?: string; city?: string; university?: string }) => void;
+  labels: { country: string; city: string; university?: string; countryPh: string; cityPh: string; universityPh?: string };
+  errors: { country?: string | null; city?: string | null; university?: string | null };
+}) {
+  const { t, lang } = useI18n();
+  const ids = { country: useId(), city: useId(), university: useId() };
+  const known = !!findCountry(country);
+  return (
+    <>
+      <Field label={labels.country} error={errors.country} htmlFor={ids.country}>
+        <Combobox
+          id={ids.country}
+          value={country}
+          options={countryOptions(lang)}
+          allowCustom
+          placeholder={labels.countryPh}
+          invalid={!!errors.country}
+          onChange={(v) => {
+            // A city from another country no longer fits: clear it (and its university).
+            const keep = findCity(v, city) || (!findCountry(v) && !findCity(country, city));
+            onChange(keep ? { country: v } : { country: v, city: "", university: "" });
+          }}
+        />
+      </Field>
+      <Field
+        label={labels.city}
+        error={errors.city}
+        htmlFor={ids.city}
+        hint={<p className="px-1 pt-1.5 text-[11.5px] text-muted-2">{known ? t.onboarding.otherHint : t.onboarding.cityFreeHint}</p>}
+      >
+        <Combobox
+          id={ids.city}
+          value={city}
+          options={cityOptions(country, lang)}
+          allowCustom
+          placeholder={labels.cityPh}
+          invalid={!!errors.city}
+          onChange={(v) => onChange(university !== undefined && v !== city ? { city: v, university: "" } : { city: v })}
+        />
+      </Field>
+      {university !== undefined && labels.university && (
+        <Field label={labels.university} error={errors.university} htmlFor={ids.university} className="sm:col-span-2">
+          <Combobox
+            id={ids.university}
+            value={university}
+            options={universityOptions(country, city)}
+            allowCustom
+            placeholder={labels.universityPh}
+            searchPlaceholder={t.onboarding.universitySearch}
+            invalid={!!errors.university}
+            onChange={(v) => onChange({ university: v })}
+          />
+        </Field>
+      )}
+    </>
+  );
+}
+
 export function BasicsSection({ value, set, errors }: SectionProps) {
   const { t } = useI18n();
   const err = useErr(errors);
@@ -113,8 +185,13 @@ export function BasicsSection({ value, set, errors }: SectionProps) {
           ))}
         </div>
       </Field>
-      <TextField label={t.onboarding.fromCity} value={value.fromCity} maxLength={80} placeholder={t.onboarding.fromCityPlaceholder} onChange={(e) => set({ fromCity: e.target.value })} error={err("fromCity")} />
-      <TextField label={t.onboarding.fromCountry} value={value.fromCountry} maxLength={80} placeholder={t.onboarding.fromCountryPlaceholder} onChange={(e) => set({ fromCountry: e.target.value })} error={err("fromCountry")} />
+      <PlaceFields
+        country={value.fromCountry}
+        city={value.fromCity}
+        onChange={(p) => set({ ...(p.country !== undefined && { fromCountry: p.country }), ...(p.city !== undefined && { fromCity: p.city }) })}
+        labels={{ country: t.onboarding.fromCountry, city: t.onboarding.fromCity, countryPh: t.onboarding.fromCountryPlaceholder, cityPh: t.onboarding.fromCityPlaceholder }}
+        errors={{ country: err("fromCountry"), city: err("fromCity") }}
+      />
     </div>
   );
 }
@@ -124,9 +201,27 @@ export function DestinationSection({ value, set, errors }: SectionProps) {
   const err = useErr(errors);
   return (
     <div className="grid gap-4 sm:grid-cols-2">
-      <TextField label={t.onboarding.destCity} value={value.destCity} maxLength={80} placeholder={t.onboarding.destCityPlaceholder} onChange={(e) => set({ destCity: e.target.value })} error={err("destCity")} />
-      <TextField label={t.onboarding.destCountry} value={value.destCountry} maxLength={80} placeholder={t.onboarding.destCountryPlaceholder} onChange={(e) => set({ destCountry: e.target.value })} error={err("destCountry")} />
-      <TextField label={t.onboarding.university} value={value.university} maxLength={120} placeholder={t.onboarding.universityPlaceholder} onChange={(e) => set({ university: e.target.value })} error={err("university")} />
+      <PlaceFields
+        country={value.destCountry}
+        city={value.destCity}
+        university={value.university}
+        onChange={(p) =>
+          set({
+            ...(p.country !== undefined && { destCountry: p.country }),
+            ...(p.city !== undefined && { destCity: p.city }),
+            ...(p.university !== undefined && { university: p.university }),
+          })
+        }
+        labels={{
+          country: t.onboarding.destCountry,
+          city: t.onboarding.destCity,
+          university: t.onboarding.university,
+          countryPh: t.onboarding.destCountryPlaceholder,
+          cityPh: t.onboarding.destCityPlaceholder,
+          universityPh: t.onboarding.universityPlaceholder,
+        }}
+        errors={{ country: err("destCountry"), city: err("destCity"), university: err("university") }}
+      />
       <Field label={t.onboarding.arrival} error={err("arrival")}>
         <MonthYearPicker value={value.arrival} onChange={(v) => set({ arrival: v })} invalid={!!err("arrival")} />
       </Field>

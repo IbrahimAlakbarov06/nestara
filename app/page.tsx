@@ -5,15 +5,17 @@ import { HowItWorks } from "@/components/home/how-it-works";
 import { Destinations } from "@/components/home/destinations";
 import { CityCloud } from "@/components/home/city-cloud";
 import { FinalCta } from "@/components/home/final-cta";
+import { listDestinations } from "@/lib/queries/students";
 
-export default function HomePage() {
+export default async function HomePage() {
+  const destinations = await listDestinations();
   return (
     <>
       <Hero />
       <Statement />
       <Features />
       <HowItWorks />
-      <Destinations />
+      <Destinations items={destinations} />
       <CityCloud />
       <FinalCta />
     </>

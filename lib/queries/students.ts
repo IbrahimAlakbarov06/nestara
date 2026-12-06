@@ -1,5 +1,5 @@
 import "server-only";
-import { asc, desc, eq, isNotNull, sql } from "drizzle-orm";
+import { and, asc, desc, eq, isNotNull, sql } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { studentProfile } from "@/lib/db/schema";
 import type { Student } from "@/lib/types";
@@ -66,4 +66,22 @@ export async function getStudent(id: string, viewerProfileId?: string | null): P
   if (!row) return null;
   if (row.basicsCompletedAt === null && row.id !== viewerProfileId) return null;
   return toStudent(row);
+}
+
+export interface DestinationStat {
+  city: string;
+  country: string;
+  students: number;
+}
+
+/** Destinations with at least one listed student, most popular first (homepage carousel). */
+export async function listDestinations(limit = 12): Promise<DestinationStat[]> {
+  const rows = await db
+    .select({ city: studentProfile.destCity, country: studentProfile.destCountry, students: sql<number>`count(*)::int` })
+    .from(studentProfile)
+    .where(and(listed, isNotNull(studentProfile.destCity)))
+    .groupBy(studentProfile.destCity, studentProfile.destCountry)
+    .orderBy(sql`count(*) desc`, asc(studentProfile.destCity))
+    .limit(limit);
+  return rows.map((r) => ({ city: r.city!, country: r.country ?? "", students: r.students }));
 }

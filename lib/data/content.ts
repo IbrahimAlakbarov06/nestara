@@ -3,29 +3,39 @@ import type { Exam } from "@/lib/types";
 // Static product config (not user data). People, groups, posts and messages live in the database.
 
 /* ───────── Destinations ───────── */
-export interface Destination {
-  city: string;
-  country: string;
-  flag: string;
-  students: number;
-  rent: number; // avg shared room €/mo
-  universities: string[];
-  tagline: string;
-}
+/**
+ * Hand-written notes for popular destinations (keyed by lib/geo city slug). Everything else on
+ * the homepage carousel (which cities, how many students) comes from the database.
+ */
+export const DESTINATION_NOTES: Record<string, { rent: number; tagline: string }> = {
+  istanbul: { rent: 380, tagline: "Two continents, one campus life" },
+  berlin: { rent: 640, tagline: "Free tuition, endless culture" },
+  warsaw: { rent: 430, tagline: "Affordable, fast and fun" },
+  budapest: { rent: 450, tagline: "Stipendium Hungaricum's capital" },
+  milan: { rent: 720, tagline: "Design, fashion and aperitivo" },
+  prague: { rent: 520, tagline: "A fairytale with a student budget" },
+  vienna: { rent: 590, tagline: "Most liveable, most musical" },
+  london: { rent: 1050, tagline: "Big city, bigger network" },
+  ankara: { rent: 260, tagline: "Türkiye's student capital" },
+  toronto: { rent: 980, tagline: "Multicultural to the core" },
+  seoul: { rent: 600, tagline: "Night markets and neon" },
+  rome: { rent: 610, tagline: "Study among the ruins" },
+};
 
-export const DESTINATIONS: Destination[] = [
-  { city: "Istanbul", country: "Türkiye", flag: "🇹🇷", students: 1840, rent: 380, universities: ["Boğaziçi", "ITU", "Koç"], tagline: "Two continents, one campus life" },
-  { city: "Berlin", country: "Germany", flag: "🇩🇪", students: 1260, rent: 640, universities: ["TU Berlin", "Humboldt", "FU Berlin"], tagline: "Free tuition, endless culture" },
-  { city: "Warsaw", country: "Poland", flag: "🇵🇱", students: 940, rent: 430, universities: ["UW", "Warsaw Tech", "SGH"], tagline: "Affordable, fast and fun" },
-  { city: "Budapest", country: "Hungary", flag: "🇭🇺", students: 720, rent: 450, universities: ["Semmelweis", "ELTE", "BME"], tagline: "Stipendium Hungaricum's capital" },
-  { city: "Milan", country: "Italy", flag: "🇮🇹", students: 610, rent: 720, universities: ["PoliMi", "Bocconi", "UniMi"], tagline: "Design, fashion and aperitivo" },
-  { city: "Prague", country: "Czechia", flag: "🇨🇿", students: 540, rent: 520, universities: ["Charles", "CTU", "VŠE"], tagline: "A fairytale with a student budget" },
-  { city: "Vienna", country: "Austria", flag: "🇦🇹", students: 480, rent: 590, universities: ["UniWien", "TU Wien", "WU"], tagline: "Most liveable, most musical" },
-  { city: "London", country: "United Kingdom", flag: "🇬🇧", students: 870, rent: 1050, universities: ["KCL", "UCL", "LSE"], tagline: "Big city, bigger network" },
-  { city: "Ankara", country: "Türkiye", flag: "🇹🇷", students: 690, rent: 260, universities: ["METU", "Bilkent", "Hacettepe"], tagline: "Türkiye's student capital" },
-  { city: "Toronto", country: "Canada", flag: "🇨🇦", students: 430, rent: 980, universities: ["UofT", "TMU", "York"], tagline: "Multicultural to the core" },
-  { city: "Seoul", country: "South Korea", flag: "🇰🇷", students: 310, rent: 600, universities: ["Yonsei", "SNU", "Korea Univ."], tagline: "Night markets and neon" },
-  { city: "Rome", country: "Italy", flag: "🇮🇹", students: 280, rent: 610, universities: ["Sapienza", "LUISS", "Tor Vergata"], tagline: "Study among the ruins" },
+/** Ticker under the hero. */
+export const HERO_TICKER: { city: string; country: string }[] = [
+  { city: "Istanbul", country: "Türkiye" },
+  { city: "Berlin", country: "Germany" },
+  { city: "Warsaw", country: "Poland" },
+  { city: "Budapest", country: "Hungary" },
+  { city: "Milan", country: "Italy" },
+  { city: "Prague", country: "Czechia" },
+  { city: "Vienna", country: "Austria" },
+  { city: "London", country: "United Kingdom" },
+  { city: "Riga", country: "Latvia" },
+  { city: "Toronto", country: "Canada" },
+  { city: "Seoul", country: "South Korea" },
+  { city: "Tbilisi", country: "Georgia" },
 ];
 
 export const CITY_CLOUD = [

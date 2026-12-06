@@ -5,16 +5,18 @@ import { useEffect, useRef, useState } from "react";
 import { motion } from "motion/react";
 import { ArrowLeft, ArrowRight, ArrowUpRight, Users } from "lucide-react";
 import { Reveal, EASE } from "@/components/shared/reveal";
-import { SmartImage } from "@/components/shared/smart-image";
+import { CityCover } from "@/components/shared/city-cover";
 import { useI18n } from "@/lib/i18n";
-import { DESTINATIONS } from "@/lib/data/content";
-import { CITY_IMAGES } from "@/lib/images";
+import { DESTINATION_NOTES } from "@/lib/data/content";
+import { cityLabel, countryLabel, findCity, flagOf } from "@/lib/geo";
+import type { DestinationStat } from "@/lib/queries/students";
 import { useNestara } from "@/lib/store";
 import { euro } from "@/lib/utils";
 import { tight } from "@/components/shared/tight";
 
-export function Destinations() {
-  const { t } = useI18n();
+/** Popular destinations, from real profile counts (lib/queries/students.ts → listDestinations). */
+export function Destinations({ items }: { items: DestinationStat[] }) {
+  const { t, lang } = useI18n();
   const track = useRef<HTMLDivElement>(null);
   const [progress, setProgress] = useState(0);
   const [index, setIndex] = useState(1);
@@ -27,12 +29,14 @@ export function Destinations() {
       const max = el.scrollWidth - el.clientWidth;
       const p = max > 0 ? el.scrollLeft / max : 0;
       setProgress(p);
-      setIndex(Math.min(DESTINATIONS.length, Math.round(p * (DESTINATIONS.length - 1)) + 1));
+      setIndex(Math.min(items.length, Math.round(p * (items.length - 1)) + 1));
     };
     onScroll();
     el.addEventListener("scroll", onScroll, { passive: true });
     return () => el.removeEventListener("scroll", onScroll);
-  }, []);
+  }, [items.length]);
+
+  if (!items.length) return null;
 
   const scrollBy = (dir: 1 | -1) => {
     const el = track.current;
@@ -63,18 +67,22 @@ export function Destinations() {
         data-lenis-prevent
         className="no-scrollbar mt-12 flex snap-x snap-mandatory gap-5 overflow-x-auto scroll-smooth px-5 pb-4 scroll-px-5 md:px-[max(2rem,calc((100vw_-_80rem)/2_+_2rem))] md:scroll-px-[max(2rem,calc((100vw_-_80rem)/2_+_2rem))]"
       >
-        {DESTINATIONS.map((d, i) => (
+        {items.map((d, i) => {
+          const city = findCity(d.country, d.city);
+          const notes = city ? DESTINATION_NOTES[city.slug] : undefined;
+          const name = cityLabel(d.country, d.city, lang);
+          return (
           <motion.article
-            key={d.city}
+            key={`${d.country}|${d.city}`}
             initial={{ opacity: 0, y: 40 }}
             whileInView={{ opacity: 1, y: 0 }}
             viewport={{ once: true }}
             transition={{ duration: 0.9, delay: (i % 4) * 0.08, ease: EASE }}
             className="group relative h-[440px] w-[78vw] shrink-0 snap-start overflow-hidden rounded-[26px] border border-white/10 sm:w-[340px]"
           >
-            <Link href="/explore" onClick={() => setPreset(d.city)} className="absolute inset-0 z-20" aria-label={`${t.destinations.discover}: ${d.city}`} />
+            <Link href="/explore" onClick={() => setPreset(d.city)} className="absolute inset-0 z-20" aria-label={`${t.destinations.discover}: ${name}`} />
             <div className="@container absolute inset-0 transition-transform duration-[1.4s] ease-[cubic-bezier(.22,1,.36,1)] group-hover:scale-110">
-              <SmartImage id={CITY_IMAGES[d.city]} alt={d.city} w={700} className="size-full" />
+              <CityCover country={d.country} city={d.city} label={name} w={700} className="size-full" />
             </div>
             <div className="absolute inset-0 bg-gradient-to-t from-[#05071a] via-[#05071a]/30 to-transparent" />
             <div className="absolute left-4 top-4 z-10 flex items-center gap-2">
@@ -82,19 +90,27 @@ export function Destinations() {
                 {String(i + 1).padStart(2, "0")}
               </span>
               <span className="glass flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[12px]">
-                <Users className="size-3.5 text-lavender" /> {d.students.toLocaleString()}
+                <Users className="size-3.5 text-lavender" /> {d.students.toLocaleString(lang)}
               </span>
             </div>
             <div className="absolute inset-x-0 bottom-0 z-10 p-5">
               <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-lavender/80">
-                {d.flag} {d.country}
+                {flagOf(d.country)} {countryLabel(d.country, lang)}
               </p>
-              <h3 className="display mt-1 text-[44px]">{d.city}</h3>
-              <p className="mt-1 text-[13.5px] text-white/65">{d.tagline}</p>
+              <h3 className="display mt-1 text-[44px] leading-none">{name}</h3>
+              <p className="mt-1 line-clamp-1 text-[13.5px] text-white/65">{notes?.tagline ?? city?.universities.slice(0, 2).join(" · ")}</p>
               <div className="mt-4 flex items-center justify-between border-t border-white/10 pt-4">
                 <div>
-                  <p className="text-[11px] text-white/50">{t.destinations.rent}</p>
-                  <p className="font-semibold">{euro(d.rent)}<span className="text-white/50">/mo</span></p>
+                  {notes ? (
+                    <>
+                      <p className="text-[11px] text-white/50">{t.destinations.rent}</p>
+                      <p className="font-semibold">{euro(notes.rent)}<span className="text-white/50">/mo</span></p>
+                    </>
+                  ) : (
+                    <p className="text-[12px] text-white/60">
+                      {d.students} {t.destinations.students}
+                    </p>
+                  )}
                 </div>
                 <span className="flex items-center gap-1.5 rounded-full bg-white/10 px-3.5 py-2 text-[13px] font-semibold backdrop-blur transition group-hover:bg-lavender group-hover:text-ink">
                   {t.destinations.discover} <ArrowUpRight className="size-4" />
@@ -102,7 +118,8 @@ export function Destinations() {
               </div>
             </div>
           </motion.article>
-        ))}
+          );
+        })}
       </div>
 
       <div className="mx-auto mt-8 flex max-w-7xl items-center gap-5 px-5 md:px-8">
@@ -114,7 +131,7 @@ export function Destinations() {
           />
         </div>
         <span className="font-mono text-xs tabular-nums text-muted">
-          {String(index).padStart(2, "0")} / {String(DESTINATIONS.length).padStart(2, "0")}
+          {String(index).padStart(2, "0")} / {String(items.length).padStart(2, "0")}
         </span>
       </div>
     </section>

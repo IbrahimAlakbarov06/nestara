@@ -4,7 +4,8 @@ import { useEffect, useMemo, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { Search, SearchX, X } from "lucide-react";
 import { PageHeader } from "@/components/shared/page-header";
-import { FilterSelect, ANY } from "@/components/shared/filter-select";
+import { FilterCombo, ANY } from "@/components/shared/filter-select";
+import { cityFilterOptions, cityLabel, countryLabel, norm, plainOptions } from "@/lib/geo";
 import { MonthYearPicker } from "@/components/shared/month-year-picker";
 import { Chip } from "@/components/shared/chip";
 import { Input } from "@/components/ui/input";
@@ -16,7 +17,7 @@ import { useNestara } from "@/lib/store";
 import { unique } from "@/lib/utils";
 
 export function ExploreView() {
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
   const students = useStudents();
   const preset = useNestara((s) => s.presetDestination);
   const setPreset = useNestara((s) => s.setPresetDestination);
@@ -35,8 +36,8 @@ export function ExploreView() {
     }
   }, [preset, setPreset, students]);
 
-  const cities = unique(students.map((s) => s.destination.city));
-  const universities = unique(students.filter((s) => dest === ANY || s.destination.city === dest).map((s) => s.university));
+  const cities = useMemo(() => cityFilterOptions(students.map((s) => s.destination), lang), [students, lang]);
+  const universities = plainOptions(students.filter((s) => dest === ANY || s.destination.city === dest).map((s) => s.university));
   const months = unique(students.map((s) => s.arrival).filter((m) => /^\d{4}-\d{2}$/.test(m)));
   const topInterests = useMemo(() => {
     const count: Record<string, number> = {};
@@ -45,9 +46,11 @@ export function ExploreView() {
   }, [students]);
 
   const results = students.filter((s) => {
-    const hay = `${s.name} ${s.destination.city} ${s.destination.country} ${s.university} ${s.status}`.toLowerCase();
+    const hay = norm(
+      `${s.name} ${s.destination.city} ${s.destination.country} ${cityLabel(s.destination.country, s.destination.city, "az")} ${countryLabel(s.destination.country, "az")} ${s.university} ${s.status}`
+    );
     return (
-      (!q || hay.includes(q.toLowerCase())) &&
+      (!q || hay.includes(norm(q))) &&
       (dest === ANY || s.destination.city === dest) &&
       (uni === ANY || s.university === uni) &&
       (arrival === ANY || s.arrival === arrival) &&
@@ -79,8 +82,8 @@ export function ExploreView() {
                 <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder={t.explore.search} className="pl-11" />
               </div>
             </label>
-            <FilterSelect label={t.explore.destination} value={dest} onChange={(v) => { setDest(v); setUni(ANY); }} anyLabel={t.explore.any} options={cities.map((c) => ({ value: c, label: c }))} />
-            <FilterSelect label={t.explore.university} value={uni} onChange={setUni} anyLabel={t.explore.any} options={universities.map((u) => ({ value: u, label: u }))} />
+            <FilterCombo label={t.explore.destination} value={dest} onChange={(v) => { setDest(v); setUni(ANY); }} anyLabel={t.explore.any} options={cities} />
+            <FilterCombo label={t.explore.university} value={uni} onChange={setUni} anyLabel={t.explore.any} options={universities} />
             <div>
               <span className="mb-1.5 block px-1 font-mono text-[10px] uppercase tracking-[0.18em] text-muted-2">{t.explore.arrival}</span>
               <MonthYearPicker value={arrival === ANY ? "" : arrival} onChange={(v) => setArrival(v || ANY)} available={months} anyLabel={t.explore.any} aria-label={t.explore.arrival} />

@@ -1,21 +1,25 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { Heart, MessageSquare, Send, ShieldCheck, Sparkles, User } from "lucide-react";
+import { Heart, MessageSquare, Send, ShieldCheck, Sparkles, Trash2, User } from "lucide-react";
+import { toast } from "sonner";
 import { PageHeader } from "@/components/shared/page-header";
 import { Avatar } from "@/components/shared/smart-image";
 import { Button } from "@/components/ui/button";
 import { Input, Textarea } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { EASE } from "@/components/shared/reveal";
+import { useStudentLookup, useStudents } from "@/components/students/students-context";
+import { useRequireAuth } from "@/components/auth/auth-prompt";
+import { useServerAction } from "@/components/auth/use-action";
+import { addComment, createPost, deleteComment, deletePost, togglePostLike } from "@/lib/actions/social";
 import { COMMUNITY_GROUPS, TOPICS } from "@/lib/data/content";
-import { getStudent, STUDENTS } from "@/lib/data/students";
 import { useI18n } from "@/lib/i18n";
-import { useNestara } from "@/lib/store";
-import { cn, formatMonth } from "@/lib/utils";
-import type { Post, Topic } from "@/lib/types";
+import { useViewer } from "@/lib/store";
+import { cn, formatMonth, timeAgo } from "@/lib/utils";
+import type { Comment, Post, Topic } from "@/lib/types";
 
 const TOPIC_COLOR: Record<Topic, string> = {
   qa: "bg-sky-400/10 text-sky-300 border-sky-400/20",
@@ -25,28 +29,55 @@ const TOPIC_COLOR: Record<Topic, string> = {
   experience: "bg-amber/10 text-amber border-amber/20",
 };
 
-function Author({ id, size = "size-10" }: { id: string; size?: string }) {
-  const { t } = useI18n();
-  if (id === "me")
+/** Profile lookup that also knows the signed-in viewer (whose new posts may not be in the page's list yet). */
+function useAuthor() {
+  const lookup = useStudentLookup();
+  const viewer = useViewer();
+  return (id: string) => {
+    const s = lookup(id);
+    if (s) return { name: s.name, photo: s.photo ?? null, listed: true };
+    if (viewer && id === viewer.profileId) return { name: viewer.name, photo: viewer.photo, listed: viewer.onboarded };
+    return null;
+  };
+}
+
+function Author({ id, size = "size-10" }: { id: string | null; size?: string }) {
+  const author = useAuthor();
+  const a = id ? author(id) : null;
+  if (!a)
     return (
-      <span title={t.community.you} className={cn("grid shrink-0 place-items-center rounded-full bg-gradient-to-br from-violet to-orchid", size)}>
+      <span className={cn("grid shrink-0 place-items-center rounded-full bg-gradient-to-br from-violet to-orchid", size)}>
         <User className="size-1/2 text-white" />
       </span>
     );
-  const s = getStudent(id);
-  return s ? <Avatar id={s.photo} name={s.name} className={size} /> : null;
+  return <Avatar id={a.photo} name={a.name} className={size} />;
 }
-const authorName = (id: string, you: string) => (id === "me" ? you : getStudent(id)?.name ?? "Student");
 
-export function CommunityView() {
+/** Re-render relative times every minute. */
+function useNow() {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const t = setInterval(() => setNow(Date.now()), 60_000);
+    return () => clearInterval(t);
+  }, []);
+  return now;
+}
+
+export function CommunityView({ initialPosts }: { initialPosts: Post[] }) {
   const { t, lang } = useI18n();
-  const posts = useNestara((s) => s.posts);
+  const students = useStudents();
+  const [posts, setPosts] = useState(initialPosts);
   const [group, setGroup] = useState<string>("all");
   const [topic, setTopic] = useState<Topic | "all">("all");
 
   const filtered = posts.filter((p) => (group === "all" || p.group === group) && (topic === "all" || p.topic === topic));
-  const upcoming = [...STUDENTS].sort((a, b) => a.arrival.localeCompare(b.arrival)).slice(0, 5);
+  const upcoming = useMemo(
+    () => students.filter((s) => s.arrival).sort((a, b) => a.arrival.localeCompare(b.arrival)).slice(0, 5),
+    [students]
+  );
   const topicLabel = (id: Topic) => TOPICS.find((x) => x.id === id)!.label;
+  const update = (id: string, fn: (p: Post) => Post | null) =>
+    setPosts((ps) => ps.flatMap((p) => (p.id === id ? (fn(p) ?? []) : [p])));
 
   return (
     <>
@@ -72,7 +103,7 @@ export function CommunityView() {
                 <span className="relative grid size-9 place-items-center rounded-xl bg-white/[0.06] text-lg">{g.emoji}</span>
                 <span className="relative">
                   <span className="block whitespace-nowrap text-[13.5px] font-semibold">{g.name}</span>
-                  <span className="block text-[11px] text-muted-2">{g.members.toLocaleString()} members</span>
+                  <span className="block text-[11px] text-muted-2">{g.members.toLocaleString()} {t.common.members}</span>
                 </span>
               </button>
             ))}
@@ -81,7 +112,7 @@ export function CommunityView() {
 
         {/* Feed */}
         <div className="min-w-0">
-          <Composer defaultGroup={group === "all" ? "general" : group} />
+          <Composer defaultGroup={group === "all" ? "general" : group} onPosted={(p) => setPosts((ps) => [p, ...ps])} />
 
           <div className="no-scrollbar mt-6 flex gap-2 overflow-x-auto pb-1">
             {[{ id: "all" as const, label: t.community.allTopics }, ...TOPICS].map((x) => (
@@ -102,12 +133,10 @@ export function CommunityView() {
           <motion.div layout className="mt-5 space-y-4">
             <AnimatePresence mode="popLayout" initial={false}>
               {filtered.map((p) => (
-                <PostCard key={p.id} p={p} topicLabel={topicLabel(p.topic)} />
+                <PostCard key={p.id} p={p} topicLabel={topicLabel(p.topic)} update={update} />
               ))}
             </AnimatePresence>
-            {filtered.length === 0 && (
-              <div className="card rounded-[26px] px-6 py-14 text-center text-muted">{t.explore.empty}</div>
-            )}
+            {filtered.length === 0 && <div className="card rounded-[26px] px-6 py-14 text-center text-muted">{t.explore.empty}</div>}
           </motion.div>
         </div>
 
@@ -140,19 +169,31 @@ export function CommunityView() {
   );
 }
 
-function Composer({ defaultGroup }: { defaultGroup: string }) {
+function Composer({ defaultGroup, onPosted }: { defaultGroup: string; onPosted: (p: Post) => void }) {
   const { t } = useI18n();
-  const addPost = useNestara((s) => s.addPost);
+  const viewer = useViewer();
+  const requireAuth = useRequireAuth();
+  const call = useServerAction();
   const [open, setOpen] = useState(false);
+  const [pending, setPending] = useState(false);
   const [title, setTitle] = useState("");
   const [body, setBody] = useState("");
   const [group, setGroup] = useState(defaultGroup);
   const [topic, setTopic] = useState<Topic>("qa");
 
-  const submit = (e: React.FormEvent) => {
+  useEffect(() => setGroup(defaultGroup), [defaultGroup]);
+
+  const valid = title.trim().length >= 3 && body.trim().length > 0;
+
+  const submit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!title.trim() || !body.trim()) return;
-    addPost({ title: title.trim(), body: body.trim(), group, topic });
+    if (!valid || !requireAuth({ kind: "post" })) return;
+    setPending(true);
+    const p = await call(createPost({ title: title.trim(), body: body.trim(), group, topic }), { kind: "post" });
+    setPending(false);
+    if (!p) return;
+    onPosted(p);
+    toast.success(t.toast.posted);
     setTitle("");
     setBody("");
     setOpen(false);
@@ -161,16 +202,20 @@ function Composer({ defaultGroup }: { defaultGroup: string }) {
   return (
     <form onSubmit={submit} className="glass rounded-[26px] p-4 md:p-5">
       <div className="flex items-start gap-3">
-        <Author id="me" />
+        <Author id={viewer?.profileId ?? null} />
         <div className="flex-1">
           {!open ? (
-            <button type="button" onClick={() => setOpen(true)} className="h-10 w-full rounded-full border border-white/10 bg-white/[0.04] px-4 text-left text-sm text-muted-2 transition hover:border-white/20 cursor-text">
+            <button
+              type="button"
+              onClick={() => requireAuth({ kind: "post" }) && setOpen(true)}
+              className="h-10 w-full rounded-full border border-white/10 bg-white/[0.04] px-4 text-left text-sm text-muted-2 transition hover:border-white/20 cursor-text"
+            >
               {t.community.compose}
             </button>
           ) : (
             <motion.div initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: "auto" }} transition={{ duration: 0.4, ease: EASE }} className="space-y-3">
-              <Input autoFocus value={title} onChange={(e) => setTitle(e.target.value)} placeholder={t.community.titlePlaceholder} className="rounded-2xl" />
-              <Textarea value={body} onChange={(e) => setBody(e.target.value)} rows={3} placeholder={t.community.compose} />
+              <Input autoFocus value={title} maxLength={140} onChange={(e) => setTitle(e.target.value)} placeholder={t.community.titlePlaceholder} className="rounded-2xl" />
+              <Textarea value={body} maxLength={4000} onChange={(e) => setBody(e.target.value)} rows={3} placeholder={t.community.compose} />
               <div className="flex flex-wrap items-center gap-2">
                 <Select value={group} onValueChange={setGroup}>
                   <SelectTrigger className="h-9 w-auto min-w-[170px] text-[13px]"><SelectValue /></SelectTrigger>
@@ -185,8 +230,8 @@ function Composer({ defaultGroup }: { defaultGroup: string }) {
                   </SelectContent>
                 </Select>
                 <div className="ml-auto flex gap-2">
-                  <Button type="button" variant="ghost" size="sm" onClick={() => setOpen(false)}>✕</Button>
-                  <Button type="submit" size="sm" disabled={!title.trim() || !body.trim()}>
+                  <Button type="button" variant="ghost" size="sm" onClick={() => setOpen(false)} aria-label="Close">✕</Button>
+                  <Button type="submit" size="sm" disabled={!valid || pending}>
                     <Send /> {t.community.post}
                   </Button>
                 </div>
@@ -199,14 +244,52 @@ function Composer({ defaultGroup }: { defaultGroup: string }) {
   );
 }
 
-function PostCard({ p, topicLabel }: { p: Post; topicLabel: string }) {
-  const { t } = useI18n();
-  const liked = useNestara((s) => s.liked.includes(p.id));
-  const toggleLike = useNestara((s) => s.toggleLike);
-  const addComment = useNestara((s) => s.addComment);
+function PostCard({ p, topicLabel, update }: { p: Post; topicLabel: string; update: (id: string, fn: (p: Post) => Post | null) => void }) {
+  const { t, lang } = useI18n();
+  const viewer = useViewer();
+  const author = useAuthor();
+  const requireAuth = useRequireAuth();
+  const call = useServerAction();
+  const now = useNow();
   const [showComments, setShowComments] = useState(p.comments.length > 0 && p.comments.length <= 2);
   const [text, setText] = useState("");
+  const [sending, setSending] = useState(false);
   const group = COMMUNITY_GROUPS.find((g) => g.id === p.group);
+  const mine = !!viewer && p.authorId === viewer.profileId;
+  const a = author(p.authorId);
+
+  const like = async () => {
+    if (!requireAuth({ kind: "like" })) return;
+    const before = { liked: p.liked, likes: p.likes };
+    update(p.id, (x) => ({ ...x, liked: !x.liked, likes: x.likes + (x.liked ? -1 : 1) })); // optimistic
+    const r = await call(togglePostLike(p.id), { kind: "like" });
+    update(p.id, (x) => ({ ...x, ...(r ?? before) }));
+  };
+
+  const comment = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const body = text.trim();
+    if (!body || !requireAuth({ kind: "comment" }) || !viewer) return;
+    const temp: Comment = { id: `temp-${Date.now()}`, authorId: viewer.profileId, text: body, createdAt: new Date().toISOString() };
+    update(p.id, (x) => ({ ...x, comments: [...x.comments, temp] })); // optimistic
+    setText("");
+    setSending(true);
+    const c = await call(addComment(p.id, body), { kind: "comment" });
+    setSending(false);
+    update(p.id, (x) => ({ ...x, comments: x.comments.flatMap((y) => (y.id === temp.id ? (c ? [c] : []) : [y])) }));
+    if (!c) setText(body);
+  };
+
+  const removePost = async () => {
+    update(p.id, () => null);
+    if (await call(deletePost(p.id))) toast.message(t.toast.deleted);
+    else update(p.id, () => p);
+  };
+
+  const removeComment = async (c: Comment) => {
+    update(p.id, (x) => ({ ...x, comments: x.comments.filter((y) => y.id !== c.id) }));
+    if (!(await call(deleteComment(c.id)))) update(p.id, (x) => ({ ...x, comments: [...x.comments, c].sort((m, n) => m.createdAt.localeCompare(n.createdAt)) }));
+  };
 
   return (
     <motion.article
@@ -215,26 +298,37 @@ function PostCard({ p, topicLabel }: { p: Post; topicLabel: string }) {
       animate={{ opacity: 1, y: 0 }}
       exit={{ opacity: 0, scale: 0.97 }}
       transition={{ duration: 0.5, ease: EASE }}
-      className={cn("card rounded-[26px] p-5 md:p-6", p.authorId === "me" && "border-lavender/30")}
+      className={cn("card rounded-[26px] p-5 md:p-6", mine && "border-lavender/30")}
     >
       <header className="flex items-center gap-3">
         <Author id={p.authorId} />
         <div className="min-w-0 flex-1">
           <p className="truncate text-[14px] font-semibold">
-            {p.authorId === "me" ? t.community.you : <Link href={`/profile/${p.authorId}`} className="hover:text-lavender">{authorName(p.authorId, t.community.you)}</Link>}
+            {mine ? (
+              t.common.you
+            ) : a?.listed ? (
+              <Link href={`/profile/${p.authorId}`} className="hover:text-lavender">{a.name}</Link>
+            ) : (
+              a?.name ?? "Student"
+            )}
           </p>
-          <p className="truncate text-[12px] text-muted-2">{group?.emoji} {group?.name} · {p.time}</p>
+          <p className="truncate text-[12px] text-muted-2">{group?.emoji} {group?.name} · {timeAgo(p.createdAt, lang, t.common.justNow, now)}</p>
         </div>
         <span className={cn("rounded-full border px-2.5 py-1 text-[11px] font-semibold", TOPIC_COLOR[p.topic])}>{topicLabel}</span>
+        {mine && (
+          <Button variant="ghost" size="icon-sm" onClick={removePost} aria-label={t.common.delete} title={t.common.delete}>
+            <Trash2 />
+          </Button>
+        )}
       </header>
 
       <h3 className="mt-4 text-lg font-bold leading-snug tracking-tight md:text-xl">{p.title}</h3>
-      <p className="mt-2 whitespace-pre-line text-[14.5px] leading-relaxed text-muted">{p.body}</p>
+      <p className="mt-2 whitespace-pre-line break-words text-[14.5px] leading-relaxed text-muted">{p.body}</p>
 
       <div className="mt-4 flex items-center gap-1 border-t border-white/[0.06] pt-3">
-        <button onClick={() => toggleLike(p.id)} className={cn("flex items-center gap-2 rounded-full px-3 py-2 text-sm transition cursor-pointer", liked ? "text-orchid" : "text-muted hover:bg-white/[0.05] hover:text-foreground")}>
-          <motion.span key={String(liked)} initial={{ scale: 0.4 }} animate={{ scale: [1.35, 1] }} transition={{ duration: 0.35 }}>
-            <Heart className={cn("size-[18px]", liked && "fill-orchid")} />
+        <button onClick={like} aria-pressed={p.liked} className={cn("flex items-center gap-2 rounded-full px-3 py-2 text-sm transition cursor-pointer", p.liked ? "text-orchid" : "text-muted hover:bg-white/[0.05] hover:text-foreground")}>
+          <motion.span key={String(p.liked)} initial={{ scale: 0.4 }} animate={{ scale: [1.35, 1] }} transition={{ duration: 0.35 }}>
+            <Heart className={cn("size-[18px]", p.liked && "fill-orchid")} />
           </motion.span>
           <span className="tabular-nums">{p.likes}</span>
         </button>
@@ -247,27 +341,38 @@ function PostCard({ p, topicLabel }: { p: Post; topicLabel: string }) {
         {showComments && (
           <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={{ duration: 0.4, ease: EASE }} className="overflow-hidden">
             <div className="space-y-3 pt-3">
-              {p.comments.map((c) => (
-                <motion.div key={c.id} initial={{ opacity: 0, x: -10 }} animate={{ opacity: 1, x: 0 }} className="flex gap-3">
-                  <Author id={c.authorId} size="size-8" />
-                  <div className="flex-1 rounded-2xl rounded-tl-md bg-white/[0.04] px-4 py-2.5">
-                    <p className="text-[12.5px] font-semibold">{authorName(c.authorId, t.community.you)} <span className="font-normal text-muted-2">· {c.time}</span></p>
-                    <p className="mt-0.5 text-[13.5px] text-foreground/85">{c.text}</p>
-                  </div>
-                </motion.div>
-              ))}
-              <form
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  if (!text.trim()) return;
-                  addComment(p.id, text.trim());
-                  setText("");
-                }}
-                className="flex items-center gap-2 pt-1"
-              >
-                <Author id="me" size="size-8" />
-                <Input value={text} onChange={(e) => setText(e.target.value)} placeholder={t.community.comment} className="h-10" />
-                <Button type="submit" size="icon" disabled={!text.trim()} aria-label={t.community.reply}>
+              {p.comments.map((c) => {
+                const ca = author(c.authorId);
+                const own = !!viewer && c.authorId === viewer.profileId;
+                return (
+                  <motion.div key={c.id} initial={{ opacity: 0, x: -10 }} animate={{ opacity: 1, x: 0 }} className="group/c flex gap-3">
+                    <Author id={c.authorId} size="size-8" />
+                    <div className="min-w-0 flex-1 rounded-2xl rounded-tl-md bg-white/[0.04] px-4 py-2.5">
+                      <p className="text-[12.5px] font-semibold">
+                        {own ? t.common.you : ca?.name ?? "Student"}{" "}
+                        <span className="font-normal text-muted-2">· {timeAgo(c.createdAt, lang, t.common.justNow, now)}</span>
+                      </p>
+                      <p className="mt-0.5 break-words text-[13.5px] text-foreground/85">{c.text}</p>
+                    </div>
+                    {own && !c.id.startsWith("temp-") && (
+                      <Button variant="ghost" size="icon-sm" onClick={() => removeComment(c)} aria-label={t.common.delete} className="self-center opacity-60 hover:opacity-100">
+                        <Trash2 />
+                      </Button>
+                    )}
+                  </motion.div>
+                );
+              })}
+              <form onSubmit={comment} className="flex items-center gap-2 pt-1">
+                <Author id={viewer?.profileId ?? null} size="size-8" />
+                <Input
+                  value={text}
+                  maxLength={1000}
+                  onChange={(e) => setText(e.target.value)}
+                  onFocus={() => requireAuth({ kind: "comment" })}
+                  placeholder={t.community.comment}
+                  className="h-10"
+                />
+                <Button type="submit" size="icon" disabled={!text.trim() || sending} aria-label={t.community.reply}>
                   <Send />
                 </Button>
               </form>

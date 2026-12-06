@@ -1,0 +1,244 @@
+"use client";
+
+import { useState } from "react";
+import { AnimatePresence, motion } from "motion/react";
+import { Plus } from "lucide-react";
+import { Chip } from "@/components/shared/chip";
+import { EASE } from "@/components/shared/reveal";
+import { Field, TextField } from "@/components/auth/fields";
+import { Button } from "@/components/ui/button";
+import { Input, Textarea } from "@/components/ui/input";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Slider } from "@/components/ui/slider";
+import { EXAMS } from "@/lib/data/content";
+import { useI18n } from "@/lib/i18n";
+import {
+  ACCOMMODATION,
+  CLEANING,
+  LEVELS,
+  LIFESTYLE,
+  MODES,
+  SCHEDULES,
+  SLEEP,
+  SMOKING,
+  SUGGESTED_INTERESTS,
+  upcomingMonths,
+} from "@/lib/options";
+import { cn, euro, formatMonth } from "@/lib/utils";
+import type { ProfileErrors, ProfileInput } from "@/lib/validation/profile";
+
+type Roommate = NonNullable<ProfileInput["roommate"]>;
+type Study = NonNullable<ProfileInput["study"]>;
+
+export const DEFAULT_ROOMMATE: Roommate = { budget: 500, accommodation: "Shared apartment", lifestyle: [], smoking: "Non-smoker", cleaning: "Tidy", sleep: "Flexible" };
+export const DEFAULT_STUDY: Study = { exam: "IELTS", target: "", level: "Intermediate", schedule: "Evenings", mode: "Online" };
+
+export interface SectionProps {
+  value: ProfileInput;
+  set: (patch: Partial<ProfileInput>) => void;
+  errors: ProfileErrors;
+}
+
+function useErr(errors: ProfileErrors) {
+  const { t } = useI18n();
+  return (k: string) => (errors[k] ? t.onboarding.errors[errors[k]!] : null);
+}
+
+function PickSelect<T extends string>({
+  label,
+  value,
+  options,
+  onChange,
+  render = (x) => x,
+  error,
+}: {
+  label: string;
+  value: T | "";
+  options: readonly T[];
+  onChange: (v: T) => void;
+  render?: (v: T) => string;
+  error?: string | null;
+}) {
+  return (
+    <Field label={label} error={error}>
+      <Select value={value || undefined} onValueChange={(v) => onChange(v as T)}>
+        <SelectTrigger aria-invalid={!!error} className={cn(error && "border-rose-400/50")}>
+          <SelectValue placeholder="—" />
+        </SelectTrigger>
+        <SelectContent>
+          {options.map((o) => (
+            <SelectItem key={o} value={o}>
+              {render(o)}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+    </Field>
+  );
+}
+
+export function BasicsSection({ value, set, errors }: SectionProps) {
+  const { t } = useI18n();
+  const err = useErr(errors);
+  return (
+    <div className="grid gap-4 sm:grid-cols-2">
+      <TextField
+        className="sm:col-span-2"
+        label={t.onboarding.name}
+        value={value.name}
+        maxLength={60}
+        autoComplete="name"
+        placeholder={t.onboarding.namePlaceholder}
+        onChange={(e) => set({ name: e.target.value })}
+        error={err("name")}
+      />
+      <TextField label={t.onboarding.fromCity} value={value.fromCity} maxLength={80} placeholder={t.onboarding.fromCityPlaceholder} onChange={(e) => set({ fromCity: e.target.value })} error={err("fromCity")} />
+      <TextField label={t.onboarding.fromCountry} value={value.fromCountry} maxLength={80} placeholder={t.onboarding.fromCountryPlaceholder} onChange={(e) => set({ fromCountry: e.target.value })} error={err("fromCountry")} />
+    </div>
+  );
+}
+
+export function DestinationSection({ value, set, errors }: SectionProps) {
+  const { t, lang } = useI18n();
+  const err = useErr(errors);
+  const months = upcomingMonths(30);
+  if (value.arrival && !months.includes(value.arrival)) months.unshift(value.arrival);
+  return (
+    <div className="grid gap-4 sm:grid-cols-2">
+      <TextField label={t.onboarding.destCity} value={value.destCity} maxLength={80} placeholder={t.onboarding.destCityPlaceholder} onChange={(e) => set({ destCity: e.target.value })} error={err("destCity")} />
+      <TextField label={t.onboarding.destCountry} value={value.destCountry} maxLength={80} placeholder={t.onboarding.destCountryPlaceholder} onChange={(e) => set({ destCountry: e.target.value })} error={err("destCountry")} />
+      <TextField label={t.onboarding.university} value={value.university} maxLength={120} placeholder={t.onboarding.universityPlaceholder} onChange={(e) => set({ university: e.target.value })} error={err("university")} />
+      <PickSelect label={t.onboarding.arrival} value={value.arrival} options={months} onChange={(v) => set({ arrival: v })} render={(m) => formatMonth(m, lang)} error={err("arrival")} />
+    </div>
+  );
+}
+
+export function InterestsSection({ value, set, errors }: SectionProps) {
+  const { t } = useI18n();
+  const err = useErr(errors);
+  const [custom, setCustom] = useState("");
+  const toggle = (x: string) =>
+    set({ interests: value.interests.includes(x) ? value.interests.filter((i) => i !== x) : value.interests.length < 10 ? [...value.interests, x] : value.interests });
+  const add = () => {
+    const x = custom.trim().slice(0, 30);
+    if (x && !value.interests.includes(x) && value.interests.length < 10) set({ interests: [...value.interests, x] });
+    setCustom("");
+  };
+  const all = Array.from(new Set([...SUGGESTED_INTERESTS, ...value.interests]));
+  return (
+    <div className="space-y-5">
+      <Field label={t.onboarding.interests} error={err("interests")} hint={<p className="px-1 pt-1.5 text-[11.5px] text-muted-2">{t.onboarding.interestsHint} · {value.interests.length}/10</p>}>
+        <div className="flex flex-wrap gap-2">
+          {all.map((x) => (
+            <Chip key={x} active={value.interests.includes(x)} onClick={() => toggle(x)}>
+              {x}
+            </Chip>
+          ))}
+        </div>
+        <div className="mt-3 flex gap-2">
+          <Input
+            value={custom}
+            maxLength={30}
+            placeholder={t.onboarding.interestPlaceholder}
+            onChange={(e) => setCustom(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") {
+                e.preventDefault();
+                add();
+              }
+            }}
+            className="h-10"
+          />
+          <Button type="button" variant="secondary" size="sm" className="h-10" onClick={add} disabled={!custom.trim() || value.interests.length >= 10}>
+            <Plus /> {t.onboarding.addInterest}
+          </Button>
+        </div>
+      </Field>
+      <Field label={t.onboarding.bio} error={err("bio")} hint={<p className="px-1 pt-1.5 text-right text-[11px] text-muted-2">{value.bio.length}/400</p>}>
+        <Textarea rows={4} maxLength={400} value={value.bio} placeholder={t.onboarding.bioPlaceholder} onChange={(e) => set({ bio: e.target.value })} />
+      </Field>
+    </div>
+  );
+}
+
+function YesNo({ label, on, onChange }: { label: string; on: boolean; onChange: (v: boolean) => void }) {
+  const { t } = useI18n();
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-3">
+      <p className="text-lg font-semibold">{label}</p>
+      <div className="flex gap-1.5">
+        <Chip active={on} onClick={() => onChange(true)} className="h-9 px-4">{t.onboarding.yes}</Chip>
+        <Chip active={!on} onClick={() => onChange(false)} className="h-9 px-4">{t.onboarding.no}</Chip>
+      </div>
+    </div>
+  );
+}
+
+export function RoommateSection({ value, set, errors }: SectionProps) {
+  const { t } = useI18n();
+  const err = useErr(errors);
+  const r = value.roommate;
+  const patch = (p: Partial<Roommate>) => set({ roommate: { ...(r ?? DEFAULT_ROOMMATE), ...p } });
+  return (
+    <div className="space-y-5">
+      <YesNo label={t.onboarding.lookingRoommate} on={!!r} onChange={(v) => set({ roommate: v ? (r ?? DEFAULT_ROOMMATE) : null })} />
+      <AnimatePresence initial={false}>
+        {r && (
+          <motion.div initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: "auto" }} exit={{ opacity: 0, height: 0 }} transition={{ duration: 0.4, ease: EASE }} className="overflow-hidden">
+            <div className="grid gap-4 pt-1 sm:grid-cols-2">
+              <Field label={`${t.roommates.budget} · ${euro(r.budget)}${t.roommates.perMonth}`} error={err("roommate.budget")} className="sm:col-span-2">
+                <Slider min={100} max={3000} step={25} value={[r.budget]} onValueChange={([b]) => patch({ budget: b! })} aria-label={t.roommates.budget} />
+              </Field>
+              <PickSelect label={t.roommates.accommodation} value={r.accommodation} options={ACCOMMODATION} onChange={(v) => patch({ accommodation: v })} />
+              <PickSelect label={t.roommates.smoking} value={r.smoking} options={SMOKING} onChange={(v) => patch({ smoking: v })} />
+              <PickSelect label={t.roommates.cleaning} value={r.cleaning} options={CLEANING} onChange={(v) => patch({ cleaning: v })} />
+              <PickSelect label={t.roommates.sleep} value={r.sleep} options={SLEEP} onChange={(v) => patch({ sleep: v })} />
+              <Field label={t.roommates.lifestyle} className="sm:col-span-2" error={err("roommate.lifestyle")}>
+                <div className="flex flex-wrap gap-2">
+                  {LIFESTYLE.map((l) => (
+                    <Chip key={l} active={r.lifestyle.includes(l)} onClick={() => patch({ lifestyle: r.lifestyle.includes(l) ? r.lifestyle.filter((x) => x !== l) : [...r.lifestyle, l] })}>
+                      {l}
+                    </Chip>
+                  ))}
+                </div>
+              </Field>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </div>
+  );
+}
+
+export function StudySection({ value, set, errors }: SectionProps) {
+  const { t } = useI18n();
+  const err = useErr(errors);
+  const s = value.study;
+  const patch = (p: Partial<Study>) => set({ study: { ...(s ?? DEFAULT_STUDY), ...p } });
+  return (
+    <div className="space-y-5">
+      <YesNo label={t.onboarding.preparingExam} on={!!s} onChange={(v) => set({ study: v ? (s ?? DEFAULT_STUDY) : null })} />
+      <AnimatePresence initial={false}>
+        {s && (
+          <motion.div initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: "auto" }} exit={{ opacity: 0, height: 0 }} transition={{ duration: 0.4, ease: EASE }} className="overflow-hidden">
+            <div className="grid gap-4 pt-1 sm:grid-cols-2">
+              <PickSelect label={t.onboarding.exam} value={s.exam} options={EXAMS.map((e) => e.id)} render={(id) => EXAMS.find((e) => e.id === id)!.label} onChange={(v) => patch({ exam: v })} />
+              <TextField label={t.onboarding.targetScore} value={s.target} maxLength={12} placeholder={t.onboarding.targetPlaceholder} onChange={(e) => patch({ target: e.target.value })} error={err("study.target")} />
+              <PickSelect label={t.study.level} value={s.level} options={LEVELS} onChange={(v) => patch({ level: v })} />
+              <PickSelect label={t.study.schedule} value={s.schedule} options={SCHEDULES} onChange={(v) => patch({ schedule: v })} />
+              <Field label={t.study.mode} className="sm:col-span-2">
+                <div className="flex gap-1.5">
+                  {MODES.map((m) => (
+                    <Chip key={m} active={s.mode === m} onClick={() => patch({ mode: m })} className="h-9 flex-1 justify-center">
+                      {m}
+                    </Chip>
+                  ))}
+                </div>
+              </Field>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </div>
+  );
+}

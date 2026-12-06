@@ -12,32 +12,22 @@ import { Button } from "@/components/ui/button";
 import { ConnectButton } from "./connect-button";
 import { StudentCard } from "./student-card";
 import { EASE, Reveal } from "@/components/shared/reveal";
-import { getStudent, STUDENTS } from "@/lib/data/students";
 import { CITY_IMAGES } from "@/lib/images";
 import { useI18n } from "@/lib/i18n";
 import { euro, formatMonth, initials } from "@/lib/utils";
+import type { Student } from "@/lib/types";
 
-export function ProfileView({ id }: { id: string }) {
+export function ProfileView({ student: s, others }: { student: Student; others: Student[] }) {
   const { t, lang } = useI18n();
   const router = useRouter();
-  const s = getStudent(id);
 
-  if (!s) {
-    return (
-      <div className="mx-auto max-w-xl px-5 pb-32 pt-44 text-center">
-        <h1 className="display text-5xl">Profile not found</h1>
-        <Button asChild className="mt-8"><Link href="/explore">{t.nav.explore}</Link></Button>
-      </div>
-    );
-  }
-
-  const similar = STUDENTS.filter((x) => x.id !== s.id && x.destination.city === s.destination.city).slice(0, 3);
-  const more = similar.length ? similar : STUDENTS.filter((x) => x.id !== s.id).slice(0, 3);
+  const similar = others.filter((x) => x.id !== s.id && x.destination.city === s.destination.city).slice(0, 3);
+  const more = similar.length ? similar : others.filter((x) => x.id !== s.id).slice(0, 3);
   const cityImg = CITY_IMAGES[s.destination.city] ?? CITY_IMAGES.Istanbul;
 
   const facts = [
-    { icon: Plane, label: t.common.from, value: s.from },
-    { icon: MapPin, label: t.explore.destination, value: `${s.destination.city}, ${s.destination.country}` },
+    { icon: Plane, label: t.common.from, value: s.from || "—" },
+    { icon: MapPin, label: t.explore.destination, value: [s.destination.city, s.destination.country].filter(Boolean).join(", ") },
     { icon: GraduationCap, label: t.explore.university, value: s.university },
     { icon: CalendarDays, label: t.common.arriving, value: formatMonth(s.arrival, lang) },
   ];
@@ -87,10 +77,10 @@ export function ProfileView({ id }: { id: string }) {
                     </span>
                   )}
                   <h1 className="display mt-2 text-[clamp(2.2rem,5vw,3.6rem)]">{s.name}</h1>
-                  <p className="mt-1 text-muted">{s.age} · {s.status}</p>
+                  <p className="mt-1 text-muted">{[s.age, s.status].filter(Boolean).join(" · ")}</p>
                 </div>
                 <div className="flex gap-2">
-                  <ConnectButton studentId={s.id} size="default" />
+                  <ConnectButton student={s} size="default" />
                 </div>
               </div>
 
@@ -107,7 +97,7 @@ export function ProfileView({ id }: { id: string }) {
 
             <Reveal className="card rounded-[30px] p-6 md:p-8">
               <p className="eyebrow">✦ {t.common.about}</p>
-              <p className="mt-4 text-lg leading-relaxed text-foreground/90">{s.bio}</p>
+              {s.bio && <p className="mt-4 text-lg leading-relaxed text-foreground/90">{s.bio}</p>}
               <div className="mt-6 flex flex-wrap gap-2">
                 {s.interests.map((x) => (
                   <span key={x} className="flex items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.04] px-3.5 py-2 text-sm">
@@ -115,9 +105,11 @@ export function ProfileView({ id }: { id: string }) {
                   </span>
                 ))}
               </div>
-              <p className="mt-6 flex items-center gap-2 text-sm text-muted">
-                <Languages className="size-4 text-lavender" /> {t.common.languages}: <span className="text-foreground">{s.languages.join(" · ")}</span>
-              </p>
+              {s.languages.length > 0 && (
+                <p className="mt-6 flex items-center gap-2 text-sm text-muted">
+                  <Languages className="size-4 text-lavender" /> {t.common.languages}: <span className="text-foreground">{s.languages.join(" · ")}</span>
+                </p>
+              )}
             </Reveal>
           </div>
 

@@ -2,6 +2,7 @@ import { betterAuth, type BetterAuthOptions } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { nextCookies } from "better-auth/next-js";
 import { APIError, createAuthMiddleware } from "better-auth/api";
+import { eq, inArray } from "drizzle-orm";
 import { db } from "@/lib/db";
 import * as schema from "@/lib/db/schema";
 import { env } from "@/lib/env";
@@ -75,7 +76,19 @@ export const auth = betterAuth({
   // Later: socialProviders: { google: {...} } and emailVerification: {...}
 
   user: {
-    deleteUser: { enabled: true }, // profile + all social data cascade via FKs
+    deleteUser: {
+      enabled: true,
+      // Profile, connections, posts, likes, comments and memberships cascade via FKs.
+      // Conversations are shared, so remove the user's threads explicitly (incl. the other side's messages).
+      beforeDelete: async (user) => {
+        const mine = db
+          .select({ id: schema.conversationParticipant.conversationId })
+          .from(schema.conversationParticipant)
+          .innerJoin(schema.studentProfile, eq(schema.studentProfile.id, schema.conversationParticipant.profileId))
+          .where(eq(schema.studentProfile.userId, user.id));
+        await db.delete(schema.conversation).where(inArray(schema.conversation.id, mine));
+      },
+    },
   },
 
   databaseHooks: {

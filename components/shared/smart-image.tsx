@@ -25,7 +25,7 @@ export function SmartImage({
   label,
   priority,
 }: {
-  id: string;
+  id?: string | null; // no id → on-brand gradient + label
   alt: string;
   w?: number;
   h?: number;
@@ -33,7 +33,7 @@ export function SmartImage({
   label?: string;
   priority?: boolean;
 }) {
-  const [failed, setFailed] = useState(false);
+  const [failed, setFailed] = useState(!id);
   const [loaded, setLoaded] = useState(false);
   const p = PALETTES[(alt.charCodeAt(0) + alt.length) % PALETTES.length];
 
@@ -50,7 +50,7 @@ export function SmartImage({
           <span className="display select-none text-[clamp(1.2rem,30cqw,4rem)] text-white/40">{label}</span>
         )}
       </div>
-      {!failed && (
+      {!failed && id && (
         // eslint-disable-next-line @next/next/no-img-element
         <img
           src={unsplash(id, w, h)}
@@ -69,7 +69,7 @@ export function SmartImage({
   );
 }
 
-export function Avatar({ id, name, className }: { id: string; name: string; className?: string }) {
+export function Avatar({ id, name, className }: { id?: string | null; name: string; className?: string }) {
   return (
     <div className={cn("@container shrink-0 rounded-full ring-2 ring-white/10", className)}>
       <SmartImage id={id} alt={name} w={200} h={200} label={initials(name)} className="size-full rounded-full" />

@@ -11,11 +11,14 @@ import { Avatar } from "@/components/shared/smart-image";
 import { Button } from "@/components/ui/button";
 import { ConnectButton } from "@/components/students/connect-button";
 import { EASE, Reveal } from "@/components/shared/reveal";
-import { EXAMS, STUDY_GROUPS } from "@/lib/data/content";
-import { getStudent, STUDENTS, unique } from "@/lib/data/students";
-import { useI18n } from "@/lib/i18n";
-import { useNestara } from "@/lib/store";
-import { cn } from "@/lib/utils";
+import { EXAMS } from "@/lib/data/content";
+import { useStudentLookup, useStudents } from "@/components/students/students-context";
+import { useRequireAuth } from "@/components/auth/auth-prompt";
+import { useServerAction } from "@/components/auth/use-action";
+import { toggleGroupMembership } from "@/lib/actions/social";
+import { fmt, useI18n } from "@/lib/i18n";
+import { cn, unique } from "@/lib/utils";
+import { toast } from "sonner";
 import type { Exam, Level, Schedule, StudyMode, StudyGroup, Student } from "@/lib/types";
 
 const LEVELS: Level[] = ["Beginner", "Intermediate", "Upper-intermediate", "Advanced"];
@@ -34,15 +37,18 @@ const EXAM_GRADIENT: Record<Exam, string> = {
 };
 const short = (e: Exam) => (e === "Duolingo" ? "DET" : e);
 
-export function StudyView() {
+export function StudyView({ groups: STUDY_GROUPS, joined: initialJoined }: { groups: StudyGroup[]; joined: string[] }) {
   const { t } = useI18n();
+  const students = useStudents();
+  const [joined, setJoined] = useState(() => new Set(initialJoined));
+  const [members, setMembers] = useState(() => Object.fromEntries(STUDY_GROUPS.map((g) => [g.id, g.members])) as Record<string, number>);
   const [exam, setExam] = useState<Exam | "all">("all");
   const [target, setTarget] = useState(ANY);
   const [level, setLevel] = useState(ANY);
   const [schedule, setSchedule] = useState(ANY);
   const [mode, setMode] = useState<StudyMode | null>(null);
 
-  const partners = STUDENTS.filter((s) => s.study);
+  const partners = useMemo(() => students.filter((s) => s.study), [students]);
   const targets = unique([...partners.map((s) => s.study!), ...STUDY_GROUPS].filter((x) => exam === "all" || x.exam === exam).map((x) => x.target));
 
   const match = (x: { exam: Exam; target: string; level: Level; schedule: Schedule; mode: StudyMode }) =>
@@ -58,7 +64,7 @@ export function StudyView() {
     const c: Record<string, number> = {};
     [...STUDY_GROUPS, ...partners.map((s) => s.study!)].forEach((x) => (c[x.exam] = (c[x.exam] ?? 0) + 1));
     return c;
-  }, [partners]);
+  }, [partners, STUDY_GROUPS]);
 
   const reset = () => {
     setTarget(ANY);
@@ -121,7 +127,22 @@ export function StudyView() {
         <motion.div layout className="mt-6 grid gap-5 md:grid-cols-2 xl:grid-cols-3">
           <AnimatePresence mode="popLayout">
             {groups.map((g, i) => (
-              <GroupCard key={g.id} g={g} i={i} />
+              <GroupCard
+                key={g.id}
+                g={g}
+                i={i}
+                joined={joined.has(g.id)}
+                members={members[g.id] ?? g.members}
+                onChange={(isJoined, count) => {
+                  setJoined((prev) => {
+                    const next = new Set(prev);
+                    if (isJoined) next.add(g.id);
+                    else next.delete(g.id);
+                    return next;
+                  });
+                  setMembers((m) => ({ ...m, [g.id]: count }));
+                }}
+              />
             ))}
           </AnimatePresence>
         </motion.div>
@@ -153,12 +174,36 @@ export function StudyView() {
   );
 }
 
-function GroupCard({ g, i }: { g: StudyGroup; i: number }) {
+function GroupCard({
+  g,
+  i,
+  joined,
+  members,
+  onChange,
+}: {
+  g: StudyGroup;
+  i: number;
+  joined: boolean;
+  members: number;
+  onChange: (joined: boolean, members: number) => void;
+}) {
   const { t } = useI18n();
-  const joined = useNestara((s) => s.joinedGroups.includes(g.id));
-  const members = useNestara((s) => s.groupMembers[g.id]);
-  const toggle = useNestara((s) => s.toggleGroup);
-  const host = getStudent(g.hostId);
+  const lookup = useStudentLookup();
+  const requireAuth = useRequireAuth();
+  const call = useServerAction();
+  const host = lookup(g.hostId);
+
+  const toggle = async () => {
+    if (!requireAuth({ kind: "join", title: g.title })) return;
+    const wasJoined = joined;
+    if (!wasJoined && members >= g.capacity) return void toast.message(t.toast.groupFull);
+    onChange(!wasJoined, members + (wasJoined ? -1 : 1)); // optimistic
+    const r = await call(toggleGroupMembership(g.id), { kind: "join", title: g.title });
+    if (!r) return onChange(wasJoined, members);
+    onChange(r.joined, r.members);
+    if (r.joined) toast.success(fmt(t.toast.joined, { title: g.title }), { description: fmt(t.toast.nextSession, { next: g.next }) });
+    else toast.message(fmt(t.toast.left, { title: g.title }));
+  };
   const pct = Math.min(100, (members / g.capacity) * 100);
 
   return (
@@ -201,7 +246,7 @@ function GroupCard({ g, i }: { g: StudyGroup; i: number }) {
         </div>
       </div>
 
-      <Button onClick={() => toggle(g.id)} variant={joined ? "success" : "default"} size="sm" className="relative mt-5 w-full">
+      <Button onClick={toggle} variant={joined ? "success" : "default"} size="sm" className="relative mt-5 w-full">
         {joined ? <><Check /> {t.study.joined}</> : <><Plus /> {t.study.join}</>}
       </Button>
     </motion.article>
@@ -209,6 +254,7 @@ function GroupCard({ g, i }: { g: StudyGroup; i: number }) {
 }
 
 function PartnerCard({ s, i }: { s: Student; i: number }) {
+  const { t } = useI18n();
   const st = s.study!;
   return (
     <motion.article
@@ -232,7 +278,7 @@ function PartnerCard({ s, i }: { s: Student; i: number }) {
           <p className="text-[11.5px] text-muted">{st.level}</p>
         </div>
         <div className="text-right">
-          <p className="font-mono text-[9.5px] uppercase tracking-[0.18em] text-muted-2">Target</p>
+          <p className="font-mono text-[9.5px] uppercase tracking-[0.18em] text-muted-2">{t.common.target}</p>
           <p className="text-gradient display text-2xl">{st.target}</p>
         </div>
       </div>
@@ -240,7 +286,7 @@ function PartnerCard({ s, i }: { s: Student; i: number }) {
         <span className="rounded-full bg-white/[0.05] px-2.5 py-1 text-lavender-2">{st.schedule}</span>
         <span className="rounded-full bg-white/[0.05] px-2.5 py-1 text-lavender-2">{st.mode}</span>
       </div>
-      <ConnectButton studentId={s.id} className="mt-4 w-full" />
+      <ConnectButton student={s} className="mt-4 w-full" />
     </motion.article>
   );
 }

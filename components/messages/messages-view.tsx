@@ -1,49 +1,132 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { ArrowLeft, Info, MessagesSquare, Search, Send } from "lucide-react";
 import { Avatar } from "@/components/shared/smart-image";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { getStudent } from "@/lib/data/students";
-import { useI18n } from "@/lib/i18n";
-import { useNestara } from "@/lib/store";
-import { cn } from "@/lib/utils";
+import { useServerAction } from "@/components/auth/use-action";
+import { pollInbox, sendMessage } from "@/lib/actions/social";
+import { fmt, useI18n } from "@/lib/i18n";
+import { useNestara, useViewer } from "@/lib/store";
+import { chatTime, cn } from "@/lib/utils";
+import type { Conversation, Message, Student } from "@/lib/types";
 
-export function MessagesView() {
-  const { t } = useI18n();
-  const conversations = useNestara((s) => s.conversations);
-  const activeId = useNestara((s) => s.activeConversation);
-  const setActive = useNestara((s) => s.setActiveConversation);
-  const typing = useNestara((s) => s.typing);
-  const send = useNestara((s) => s.sendMessage);
+const POLL_MS = 4000;
+const TYPING_DELAY_MS = 700;
+
+export function MessagesView({
+  initialConversations,
+  initialPeople,
+  initialActiveId,
+}: {
+  initialConversations: Conversation[];
+  initialPeople: Student[];
+  initialActiveId: string | null;
+}) {
+  const { t, lang } = useI18n();
+  const viewer = useViewer();
+  const setUnread = useNestara((s) => s.setUnread);
+  const call = useServerAction();
+  const [conversations, setConversations] = useState(initialConversations);
+  const [people, setPeople] = useState(() => new Map(initialPeople.map((p) => [p.id, p])));
+  const [activeId, setActiveId] = useState<string | null>(
+    initialActiveId && initialConversations.some((c) => c.id === initialActiveId) ? initialActiveId : null
+  );
+  const [typing, setTyping] = useState<string | null>(null);
   const [q, setQ] = useState("");
   const [text, setText] = useState("");
   const scroller = useRef<HTMLDivElement>(null);
+  const activeRef = useRef(activeId);
+  activeRef.current = activeId;
+  const me = viewer?.profileId;
 
   const active = conversations.find((c) => c.id === activeId) ?? null;
-  const other = active ? getStudent(active.withId) : null;
+  const other = active ? people.get(active.withId) : null;
 
-  // Desktop: open the first conversation by default
+  /** Merge server state, keeping optimistic (temp-) messages that haven't been confirmed yet. */
+  const poll = useCallback(async () => {
+    const r = await pollInbox(activeRef.current);
+    if (!r.ok) return;
+    setPeople((prev) => {
+      const next = new Map(prev);
+      r.data.people.forEach((p) => next.set(p.id, p));
+      return next;
+    });
+    setConversations((prev) =>
+      r.data.conversations.map((c) => {
+        const old = prev.find((x) => x.id === c.id);
+        const pending = old?.messages.filter((m) => m.id.startsWith("temp-")) ?? [];
+        return { ...c, messages: [...c.messages, ...pending], unread: c.id === activeRef.current ? 0 : c.unread };
+      })
+    );
+    setUnread(r.data.unread);
+    setTyping((ty) => {
+      if (!ty) return ty;
+      const c = r.data.conversations.find((x) => x.id === ty);
+      const last = c?.messages[c.messages.length - 1];
+      return last && last.senderId !== me ? null : ty; // the reply arrived
+    });
+  }, [setUnread, me]);
+
+  // Poll the inbox every ~4s while the tab is visible; also mark the open thread read.
   useEffect(() => {
-    if (!activeId && window.innerWidth >= 1024 && conversations[0]) setActive(conversations[0].id);
-  }, [activeId, conversations, setActive]);
+    poll();
+    const id = setInterval(() => document.visibilityState === "visible" && poll(), POLL_MS);
+    const onVis = () => document.visibilityState === "visible" && poll();
+    document.addEventListener("visibilitychange", onVis);
+    return () => {
+      clearInterval(id);
+      document.removeEventListener("visibilitychange", onVis);
+    };
+  }, [poll, activeId]);
+
+  // Desktop: open the most recent conversation by default
+  useEffect(() => {
+    if (!activeId && window.innerWidth >= 1024 && conversations[0]) select(conversations[0].id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   useEffect(() => {
     scroller.current?.scrollTo({ top: scroller.current.scrollHeight, behavior: "smooth" });
   }, [active?.messages.length, typing, activeId]);
 
-  const list = conversations.filter((c) => {
-    const s = getStudent(c.withId);
-    return !q || s?.name.toLowerCase().includes(q.toLowerCase());
-  });
+  const select = (id: string | null) => {
+    setActiveId(id);
+    if (id) setConversations((cs) => cs.map((c) => (c.id === id ? { ...c, unread: 0 } : c)));
+    window.history.replaceState(null, "", id ? `/messages?c=${id}` : "/messages");
+  };
 
-  const submit = (msg: string) => {
-    if (!active || !msg.trim()) return;
-    send(active.id, msg.trim());
+  const list = useMemo(
+    () => conversations.filter((c) => !q || people.get(c.withId)?.name.toLowerCase().includes(q.toLowerCase())),
+    [conversations, people, q]
+  );
+
+  const submit = async (msg: string) => {
+    const body = msg.trim();
+    if (!active || !body || !me) return;
+    const convId = active.id;
+    const temp: Message = { id: `temp-${Date.now()}`, senderId: me, text: body, createdAt: new Date().toISOString() };
+    const patch = (fn: (ms: Message[]) => Message[]) =>
+      setConversations((cs) => cs.map((c) => (c.id === convId ? { ...c, messages: fn(c.messages), lastMessageAt: new Date().toISOString() } : c)));
+    patch((ms) => [...ms, temp]); // optimistic
     setText("");
+    const r = await call(sendMessage(convId, body), { kind: "message", name: other?.name ?? "" });
+    if (!r) {
+      patch((ms) => ms.filter((m) => m.id !== temp.id));
+      setText(body);
+      return;
+    }
+    patch((ms) => ms.map((m) => (m.id === temp.id ? r.message : m)));
+    if (r.replyAt) {
+      // Demo student: show "typing…" until their reply becomes visible, then fetch it.
+      const wait = Math.max(0, new Date(r.replyAt).getTime() - Date.now());
+      setTimeout(() => setTyping(convId), Math.min(TYPING_DELAY_MS, wait));
+      setTimeout(poll, wait + 150);
+      setTimeout(() => setTyping((ty) => (ty === convId ? null : ty)), wait + 6000);
+    }
   };
 
   return (
@@ -60,29 +143,33 @@ export function MessagesView() {
           </div>
           <ul data-lenis-prevent className="no-scrollbar min-h-0 flex-1 space-y-1 overflow-y-auto px-3 pb-3">
             {list.map((c) => {
-              const s = getStudent(c.withId)!;
+              const s = people.get(c.withId);
+              if (!s) return null;
               const last = c.messages[c.messages.length - 1];
               return (
                 <li key={c.id}>
                   <button
-                    onClick={() => setActive(c.id)}
+                    onClick={() => select(c.id)}
                     className={cn(
                       "relative flex w-full items-center gap-3 rounded-2xl p-3 text-left transition-colors cursor-pointer",
                       c.id === activeId ? "bg-lavender/10" : "hover:bg-white/[0.04]"
                     )}
                   >
-                    <span className="relative">
-                      <Avatar id={s.photo} name={s.name} className="size-12" />
-                      <span className="absolute bottom-0 right-0 size-3 rounded-full bg-mint ring-2 ring-[#151a45]" />
-                    </span>
+                    <Avatar id={s.photo} name={s.name} className="size-12" />
                     <span className="min-w-0 flex-1">
                       <span className="flex items-center justify-between gap-2">
                         <span className="truncate text-[14px] font-semibold">{s.name}</span>
-                        <span className="shrink-0 text-[11px] text-muted-2">{last?.time}</span>
+                        <span className="shrink-0 text-[11px] text-muted-2">{last ? chatTime(last.createdAt, lang) : ""}</span>
                       </span>
                       <span className="mt-0.5 flex items-center justify-between gap-2">
                         <span className={cn("truncate text-[12.5px]", c.unread ? "text-foreground" : "text-muted-2")}>
-                          {typing === c.id ? <i className="text-lavender">{t.messages.typing}</i> : last ? `${last.from === "me" ? "You: " : ""}${last.text}` : t.messages.say}
+                          {typing === c.id ? (
+                            <i className="text-lavender">{t.messages.typing}</i>
+                          ) : last ? (
+                            `${last.senderId === me ? t.common.youPrefix : ""}${last.text}`
+                          ) : (
+                            t.messages.say
+                          )}
                         </span>
                         {c.unread > 0 && <span className="grid size-5 shrink-0 place-items-center rounded-full bg-orchid text-[10px] font-bold">{c.unread}</span>}
                       </span>
@@ -91,6 +178,16 @@ export function MessagesView() {
                 </li>
               );
             })}
+            {conversations.length === 0 && (
+              <li className="px-3 py-10 text-center text-sm text-muted">
+                {t.messages.empty}
+                <div className="mt-4">
+                  <Button asChild size="sm" variant="secondary">
+                    <Link href="/explore">{t.nav.explore}</Link>
+                  </Button>
+                </div>
+              </li>
+            )}
           </ul>
           <p className="border-t border-white/[0.07] px-5 py-3 text-[11px] text-muted-2">{t.messages.footer}</p>
         </aside>
@@ -100,13 +197,16 @@ export function MessagesView() {
           {active && other ? (
             <>
               <header className="flex items-center gap-3 border-b border-white/[0.07] px-4 py-3 md:px-6">
-                <button onClick={() => setActive(null)} className="grid size-9 place-items-center rounded-full bg-white/5 lg:hidden cursor-pointer" aria-label={t.common.back}>
+                <button onClick={() => select(null)} className="grid size-9 place-items-center rounded-full bg-white/5 lg:hidden cursor-pointer" aria-label={t.common.back}>
                   <ArrowLeft className="size-4" />
                 </button>
                 <Avatar id={other.photo} name={other.name} className="size-10" />
                 <div className="min-w-0 flex-1">
                   <p className="truncate font-semibold">{other.name}</p>
-                  <p className="truncate text-xs text-muted">{other.from.split(",")[0]} → {other.destination.city} · {other.university}</p>
+                  <p className="truncate text-xs text-muted">
+                    {[other.from.split(",")[0], other.destination.city].filter(Boolean).join(" → ")}
+                    {other.university ? ` · ${other.university}` : ""}
+                  </p>
                 </div>
                 <Button asChild variant="secondary" size="sm">
                   <Link href={`/profile/${other.id}`}><Info /> <span className="hidden sm:inline">{t.common.viewProfile}</span></Link>
@@ -118,39 +218,46 @@ export function MessagesView() {
                   <div className="flex h-full flex-col items-center justify-center text-center">
                     <Avatar id={other.photo} name={other.name} className="size-20" />
                     <p className="mt-4 font-semibold">{other.name}</p>
-                    <p className="mt-1 max-w-xs text-sm text-muted">{other.bio}</p>
+                    {other.bio && <p className="mt-1 max-w-xs text-sm text-muted">{other.bio}</p>}
                     <div className="mt-5 flex flex-wrap justify-center gap-2">
-                      {[`Salam ${other.name.split(" ")[0]}! 👋`, `Also heading to ${other.destination.city}!`, "Looking for a flatmate?"].map((x) => (
-                        <button key={x} onClick={() => submit(x)} className="rounded-full border border-white/10 bg-white/[0.04] px-3.5 py-2 text-[13px] transition hover:border-lavender/40 cursor-pointer">
-                          {x}
-                        </button>
-                      ))}
+                      {t.common.starters
+                        .map((x) => fmt(x, { name: other.name.split(" ")[0]!, city: other.destination.city }))
+                        .filter((x) => !x.includes("{"))
+                        .map((x) => (
+                          <button key={x} onClick={() => submit(x)} className="rounded-full border border-white/10 bg-white/[0.04] px-3.5 py-2 text-[13px] transition hover:border-lavender/40 cursor-pointer">
+                            {x}
+                          </button>
+                        ))}
                     </div>
                   </div>
                 )}
                 <AnimatePresence initial={false}>
-                  {active.messages.map((m) => (
-                    <motion.div
-                      key={m.id}
-                      layout
-                      initial={{ opacity: 0, y: 12, scale: 0.96 }}
-                      animate={{ opacity: 1, y: 0, scale: 1 }}
-                      transition={{ type: "spring", stiffness: 420, damping: 32 }}
-                      className={cn("flex", m.from === "me" ? "justify-end" : "justify-start")}
-                    >
-                      <div
-                        className={cn(
-                          "max-w-[78%] rounded-3xl px-4 py-2.5 text-[14.5px] leading-relaxed md:max-w-[62%]",
-                          m.from === "me"
-                            ? "rounded-br-lg bg-gradient-to-br from-violet to-purple text-white shadow-[0_10px_30px_-12px_rgba(139,92,246,0.8)]"
-                            : "rounded-bl-lg bg-white/[0.07] text-foreground"
-                        )}
+                  {active.messages.map((m) => {
+                    const mine = m.senderId === me;
+                    return (
+                      <motion.div
+                        key={m.id}
+                        layout
+                        initial={{ opacity: 0, y: 12, scale: 0.96 }}
+                        animate={{ opacity: 1, y: 0, scale: 1 }}
+                        transition={{ type: "spring", stiffness: 420, damping: 32 }}
+                        className={cn("flex", mine ? "justify-end" : "justify-start")}
                       >
-                        {m.text}
-                        <span className={cn("ml-2 inline-block translate-y-0.5 text-[10px]", m.from === "me" ? "text-white/60" : "text-muted-2")}>{m.time}</span>
-                      </div>
-                    </motion.div>
-                  ))}
+                        <div
+                          className={cn(
+                            "max-w-[78%] break-words rounded-3xl px-4 py-2.5 text-[14.5px] leading-relaxed md:max-w-[62%]",
+                            mine
+                              ? "rounded-br-lg bg-gradient-to-br from-violet to-purple text-white shadow-[0_10px_30px_-12px_rgba(139,92,246,0.8)]"
+                              : "rounded-bl-lg bg-white/[0.07] text-foreground",
+                            m.id.startsWith("temp-") && "opacity-70"
+                          )}
+                        >
+                          {m.text}
+                          <span className={cn("ml-2 inline-block translate-y-0.5 text-[10px]", mine ? "text-white/60" : "text-muted-2")}>{chatTime(m.createdAt, lang)}</span>
+                        </div>
+                      </motion.div>
+                    );
+                  })}
                   {typing === active.id && (
                     <motion.div key="typing" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} className="flex">
                       <div className="flex gap-1 rounded-3xl rounded-bl-lg bg-white/[0.07] px-4 py-3.5">
@@ -170,8 +277,8 @@ export function MessagesView() {
                 }}
                 className="flex items-center gap-2 border-t border-white/[0.07] p-3 md:p-4"
               >
-                <Input value={text} onChange={(e) => setText(e.target.value)} placeholder={t.messages.placeholder} className="h-12" />
-                <Button type="submit" size="icon" className="size-12" disabled={!text.trim()} aria-label="Send">
+                <Input value={text} maxLength={2000} onChange={(e) => setText(e.target.value)} placeholder={t.messages.placeholder} className="h-12" />
+                <Button type="submit" size="icon" className="size-12" disabled={!text.trim()} aria-label={t.common.send}>
                   <Send />
                 </Button>
               </form>

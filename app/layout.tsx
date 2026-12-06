@@ -6,6 +6,7 @@ import "./globals.css";
 import { Providers } from "@/components/layout/providers";
 import { Navbar } from "@/components/layout/navbar";
 import { Footer } from "@/components/layout/footer";
+import { getViewerState } from "@/lib/queries/viewer";
 
 export const metadata: Metadata = {
   title: "Nestara — Find Your People. Find Your Place.",
@@ -15,11 +16,14 @@ export const metadata: Metadata = {
 
 export const viewport: Viewport = { themeColor: "#05071a" };
 
-export default function RootLayout({ children }: { children: React.ReactNode }) {
+export default async function RootLayout({ children }: { children: React.ReactNode }) {
+  // Signed-in chrome (avatar, badges, connect states) is rendered on the server — no flash after hydration.
+  const state = await getViewerState();
+  const initial = { viewer: state?.viewer ?? null, connections: state?.connections ?? {}, unread: state?.unread ?? 0 };
   return (
     <html lang="en" suppressHydrationWarning>
       <body>
-        <Providers>
+        <Providers initial={initial}>
           <Navbar />
           <main className="min-h-screen">{children}</main>
           <Footer />

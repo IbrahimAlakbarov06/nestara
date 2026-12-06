@@ -1,0 +1,76 @@
+import { z } from "zod";
+import { ACCOMMODATION, CLEANING, EXAM_IDS, LEVELS, LIFESTYLE, MODES, SCHEDULES, SLEEP, SMOKING } from "@/lib/options";
+
+/**
+ * Student profile — shared by onboarding, /account and the saveProfile Server Action.
+ * Messages are keys of `t.onboarding.errors`.
+ */
+export type ProfileErrorCode = "required" | "tooLong" | "tooMany" | "budgetRange" | "arrivalInvalid";
+const E = (c: ProfileErrorCode) => ({ error: c });
+
+const req = (max: number) => z.string().trim().min(1, E("required")).max(max, E("tooLong"));
+const opt = (max: number) => z.string().trim().max(max, E("tooLong"));
+
+export const roommateSchema = z.object({
+  budget: z.number().int().min(100, E("budgetRange")).max(3000, E("budgetRange")),
+  accommodation: z.enum(ACCOMMODATION),
+  lifestyle: z.array(z.enum(LIFESTYLE)).max(8, E("tooMany")),
+  smoking: z.enum(SMOKING),
+  cleaning: z.enum(CLEANING),
+  sleep: z.enum(SLEEP),
+});
+
+export const studySchema = z.object({
+  exam: z.enum(EXAM_IDS),
+  target: req(12),
+  level: z.enum(LEVELS),
+  schedule: z.enum(SCHEDULES),
+  mode: z.enum(MODES),
+});
+
+export const profileSchema = z.object({
+  name: req(60),
+  fromCity: opt(80),
+  fromCountry: opt(80),
+  destCity: req(80),
+  destCountry: req(80),
+  university: req(120),
+  arrival: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, E("arrivalInvalid")),
+  interests: z.array(z.string().trim().min(1).max(30, E("tooLong"))).max(10, E("tooMany")),
+  bio: opt(400),
+  roommate: roommateSchema.nullable(),
+  study: studySchema.nullable(),
+});
+
+export type ProfileInput = z.input<typeof profileSchema>;
+export type ProfileData = z.output<typeof profileSchema>;
+
+/** Onboarding steps → which fields each step validates. */
+export const PROFILE_STEPS = [
+  { key: "basics", fields: ["name", "fromCity", "fromCountry"] },
+  { key: "destination", fields: ["destCity", "destCountry", "university", "arrival"] },
+  { key: "interests", fields: ["interests", "bio"] },
+  { key: "roommate", fields: ["roommate"] },
+  { key: "study", fields: ["study"] },
+] as const satisfies readonly { key: string; fields: readonly (keyof ProfileInput)[] }[];
+
+export type ProfileErrors = Partial<Record<string, ProfileErrorCode>>;
+
+/** Flatten Zod issues to "field" / "roommate.budget" → first error code. */
+export function profileErrors(issues: { path: PropertyKey[]; message: string }[]): ProfileErrors {
+  const out: ProfileErrors = {};
+  for (const i of issues) {
+    const k = i.path.slice(0, 2).map(String).join(".");
+    const code = (["required", "tooLong", "tooMany", "budgetRange", "arrivalInvalid"] as const).includes(i.message as ProfileErrorCode)
+      ? (i.message as ProfileErrorCode)
+      : "required";
+    if (!out[k]) out[k] = code;
+  }
+  return out;
+}
+
+/** Drop errors for the fields the user just edited. */
+export function clearErrors(e: ProfileErrors, patch: Partial<ProfileInput>): ProfileErrors {
+  const keys = Object.keys(patch);
+  return Object.fromEntries(Object.entries(e).filter(([k]) => !keys.includes(k.split(".")[0]!)));
+}

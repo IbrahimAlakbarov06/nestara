@@ -1,5 +1,5 @@
-// Shared domain types. These mirror what a future database schema would hold,
-// so swapping demo data for a real API later is a drop-in change.
+// Shared domain types used by the UI. Rows from lib/db/app-schema.ts are mapped
+// into these shapes in lib/queries/*.
 
 export type Gender = "female" | "male";
 export type Accommodation = "Shared apartment" | "Student dorm" | "Private room" | "Studio share";
@@ -22,13 +22,13 @@ export type Schedule = "Mornings" | "Evenings" | "Weekends" | "Flexible";
 export type Level = "Beginner" | "Intermediate" | "Upper-intermediate" | "Advanced";
 
 export interface Student {
-  id: string;
+  id: string; // student_profile.id (slug for seeded students, uuid for real users)
   name: string;
-  age: number;
-  gender: Gender;
-  photo: string; // unsplash id
-  from: string; // "Baku, Azerbaijan"
-  status: string; // current education status
+  age?: number | null;
+  gender?: Gender | null;
+  photo?: string | null; // unsplash id; null → gradient + initials
+  from: string; // "Baku, Azerbaijan" (may be empty)
+  status: string; // current education status (may be empty)
   destination: { city: string; country: string };
   university: string; // target university
   arrival: string; // "2027-09"
@@ -36,6 +36,7 @@ export interface Student {
   bio: string;
   languages: string[];
   verified?: boolean;
+  isDemo?: boolean; // seeded profile without an account (auto-accepts, auto-replies)
   roommate?: {
     budget: number; // EUR / month
     accommodation: Accommodation;
@@ -62,7 +63,7 @@ export interface StudyGroup {
   schedule: Schedule;
   mode: StudyMode;
   city?: string;
-  members: number;
+  members: number; // seeded headcount + real memberships
   capacity: number;
   next: string; // "Tue · 19:00"
   description: string;
@@ -73,33 +74,48 @@ export type Topic = "qa" | "housing" | "university" | "tips" | "experience";
 
 export interface Comment {
   id: string;
-  authorId: string; // "me" for the visitor
+  authorId: string;
   text: string;
-  time: string;
+  createdAt: string; // ISO
 }
 
 export interface Post {
   id: string;
   authorId: string;
-  group: string; // destination group id
+  group: string; // community group id
   topic: Topic;
   title: string;
   body: string;
-  time: string;
+  createdAt: string; // ISO
   likes: number;
+  liked: boolean; // by the current viewer
   comments: Comment[];
 }
 
 export interface Message {
   id: string;
-  from: "me" | "them";
+  senderId: string;
   text: string;
-  time: string;
+  createdAt: string; // ISO
 }
 
 export interface Conversation {
   id: string;
-  withId: string;
+  withId: string; // the other participant's profile id
   messages: Message[];
   unread: number;
+  lastMessageAt: string;
+}
+
+/** Connection state from the viewer's point of view. */
+export type ConnectionState = "pending" | "incoming" | "connected";
+
+/** The signed-in user, as the UI sees them. */
+export interface Viewer {
+  userId: string;
+  email: string;
+  profileId: string;
+  name: string;
+  photo: string | null;
+  onboarded: boolean;
 }

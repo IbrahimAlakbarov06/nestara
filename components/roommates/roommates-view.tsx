@@ -13,10 +13,10 @@ import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Sheet, SheetContent, SheetTitle, SheetTrigger, SheetClose } from "@/components/ui/sheet";
 import { ConnectButton } from "@/components/students/connect-button";
-import { STUDENTS, unique } from "@/lib/data/students";
+import { useStudents } from "@/components/students/students-context";
 import { useI18n } from "@/lib/i18n";
 import { EASE } from "@/components/shared/reveal";
-import { euro, formatMonth, initials } from "@/lib/utils";
+import { euro, formatMonth, initials, unique } from "@/lib/utils";
 import type { Accommodation, Cleaning, Lifestyle, Sleep, Smoking, Student } from "@/lib/types";
 
 const ACCOMMODATION: Accommodation[] = ["Shared apartment", "Student dorm", "Private room", "Studio share"];
@@ -25,7 +25,6 @@ const SMOKING: Smoking[] = ["Non-smoker", "Outside only", "Smoker"];
 const CLEANING: Cleaning[] = ["Very tidy", "Tidy", "Relaxed"];
 const SLEEP: Sleep[] = ["Early bird", "Flexible", "Night owl"];
 
-const POOL = STUDENTS.filter((s) => s.roommate);
 const MAX_BUDGET = 1200;
 
 interface Filters {
@@ -60,6 +59,8 @@ const toggle = <T,>(arr: T[], v: T) => (arr.includes(v) ? arr.filter((x) => x !=
 
 export function RoommatesView() {
   const { t, lang } = useI18n();
+  const all = useStudents();
+  const POOL = useMemo(() => all.filter((s) => s.roommate), [all]);
   const [f, setF] = useState<Filters>(EMPTY);
   const [sort, setSort] = useState<"match" | "budget" | "arrival">("match");
   const set = <K extends keyof Filters>(k: K, v: Filters[K]) => setF((x) => ({ ...x, [k]: v }));
@@ -88,7 +89,7 @@ export function RoommatesView() {
     return list.sort((a, b) =>
       sort === "match" ? b.score - a.score : sort === "budget" ? a.s.roommate!.budget - b.s.roommate!.budget : a.s.arrival.localeCompare(b.s.arrival)
     );
-  }, [f, sort]);
+  }, [f, sort, POOL]);
 
   const activeCount =
     [f.country, f.city, f.uni, f.arrival].filter((x) => x !== ANY).length +
@@ -261,7 +262,7 @@ function RoommateCard({ s, score, i }: { s: Student; score: number; i: number })
         <div className="flex items-start justify-between gap-3">
           <div>
             <h3 className="flex items-center gap-1.5 text-lg font-bold tracking-tight">
-              {s.name}, <span className="font-medium text-muted">{s.age}</span>
+              {s.name}{s.age ? <>, <span className="font-medium text-muted">{s.age}</span></> : null}
               {s.verified && <BadgeCheck className="size-4 text-lavender" />}
             </h3>
             <p className="mt-0.5 flex items-center gap-1.5 text-[12.5px] text-muted">
@@ -296,7 +297,7 @@ function RoommateCard({ s, score, i }: { s: Student; score: number; i: number })
           <Button asChild variant="secondary" size="sm" className="flex-1">
             <Link href={`/profile/${s.id}`}>{t.common.viewProfile}</Link>
           </Button>
-          <ConnectButton studentId={s.id} className="flex-1" />
+          <ConnectButton student={s} className="flex-1" />
         </div>
       </div>
     </motion.article>

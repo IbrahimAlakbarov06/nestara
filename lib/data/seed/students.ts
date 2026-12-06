@@ -1,7 +1,7 @@
 import { PORTRAITS } from "@/lib/images";
 import type { Student } from "@/lib/types";
 
-// Demo profiles — fictional people, realistic situations.
+// Seed data only (scripts/seed.ts). Fictional demo students — the app reads profiles from the database.
 export const STUDENTS: Student[] = [
   {
     id: "aylin-karimova",
@@ -260,7 +260,3 @@ export const STUDENTS: Student[] = [
     study: { exam: "Duolingo", target: "125", level: "Intermediate", schedule: "Flexible", mode: "Online" },
   },
 ];
-
-export const getStudent = (id: string) => STUDENTS.find((s) => s.id === id);
-
-export const unique = <T,>(arr: T[]) => Array.from(new Set(arr)).sort() as T[];

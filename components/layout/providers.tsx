@@ -1,24 +1,38 @@
 "use client";
 
 import { Toaster } from "sonner";
+import { AuthPromptProvider } from "@/components/auth/auth-prompt";
+import { ProfileBanner } from "@/components/auth/profile-banner";
 import { I18nProvider } from "@/lib/i18n";
+import { NestaraProvider, type NestaraState } from "@/lib/store";
 import { SmoothScroll } from "./smooth-scroll";
 
-export function Providers({ children }: { children: React.ReactNode }) {
+export function Providers({
+  initial,
+  children,
+}: {
+  initial: Pick<NestaraState, "viewer" | "connections" | "unread">;
+  children: React.ReactNode;
+}) {
   return (
     <I18nProvider>
-      <SmoothScroll />
-      {children}
-      <Toaster
-        position="bottom-right"
-        theme="dark"
-        toastOptions={{
-          classNames: {
-            toast: "!rounded-2xl !border !border-white/10 !bg-[#11163a]/95 !backdrop-blur-xl !text-foreground !font-sans",
-            description: "!text-muted",
-          },
-        }}
-      />
+      <NestaraProvider initial={initial}>
+        <AuthPromptProvider>
+          <SmoothScroll />
+          {children}
+          <ProfileBanner />
+          <Toaster
+            position="bottom-right"
+            theme="dark"
+            toastOptions={{
+              classNames: {
+                toast: "!rounded-2xl !border !border-white/10 !bg-[#11163a]/95 !backdrop-blur-xl !text-foreground !font-sans",
+                description: "!text-muted",
+              },
+            }}
+          />
+        </AuthPromptProvider>
+      </NestaraProvider>
     </I18nProvider>
   );
 }

@@ -9,13 +9,14 @@ import { Chip } from "@/components/shared/chip";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { StudentCard } from "./student-card";
-import { STUDENTS, unique } from "@/lib/data/students";
+import { useStudents } from "./students-context";
 import { useI18n } from "@/lib/i18n";
 import { useNestara } from "@/lib/store";
-import { formatMonth } from "@/lib/utils";
+import { formatMonth, unique } from "@/lib/utils";
 
 export function ExploreView() {
   const { t, lang } = useI18n();
+  const students = useStudents();
   const preset = useNestara((s) => s.presetDestination);
   const setPreset = useNestara((s) => s.setPresetDestination);
 
@@ -28,21 +29,21 @@ export function ExploreView() {
   // Arriving from a destination card on the homepage
   useEffect(() => {
     if (preset) {
-      if (STUDENTS.some((s) => s.destination.city === preset)) setDest(preset);
+      if (students.some((s) => s.destination.city === preset)) setDest(preset);
       setPreset(null);
     }
-  }, [preset, setPreset]);
+  }, [preset, setPreset, students]);
 
-  const cities = unique(STUDENTS.map((s) => s.destination.city));
-  const universities = unique(STUDENTS.filter((s) => dest === ANY || s.destination.city === dest).map((s) => s.university));
-  const months = unique(STUDENTS.map((s) => s.arrival));
+  const cities = unique(students.map((s) => s.destination.city));
+  const universities = unique(students.filter((s) => dest === ANY || s.destination.city === dest).map((s) => s.university));
+  const months = unique(students.map((s) => s.arrival));
   const topInterests = useMemo(() => {
     const count: Record<string, number> = {};
-    STUDENTS.forEach((s) => s.interests.forEach((i) => (count[i] = (count[i] ?? 0) + 1)));
+    students.forEach((s) => s.interests.forEach((i) => (count[i] = (count[i] ?? 0) + 1)));
     return Object.entries(count).sort((a, b) => b[1] - a[1]).slice(0, 12).map(([k]) => k);
-  }, []);
+  }, [students]);
 
-  const results = STUDENTS.filter((s) => {
+  const results = students.filter((s) => {
     const hay = `${s.name} ${s.destination.city} ${s.destination.country} ${s.university} ${s.status}`.toLowerCase();
     return (
       (!q || hay.includes(q.toLowerCase())) &&
@@ -71,7 +72,7 @@ export function ExploreView() {
         <div className="glass sticky top-[84px] z-30 rounded-[26px] p-4 md:p-5">
           <div className="grid gap-3 md:grid-cols-[1.4fr_1fr_1fr_1fr]">
             <label>
-              <span className="mb-1.5 block px-1 font-mono text-[10px] uppercase tracking-[0.18em] text-muted-2">Search</span>
+              <span className="mb-1.5 block px-1 font-mono text-[10px] uppercase tracking-[0.18em] text-muted-2">{t.common.search}</span>
               <div className="relative">
                 <Search className="pointer-events-none absolute left-4 top-1/2 size-4 -translate-y-1/2 text-muted-2" />
                 <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder={t.explore.search} className="pl-11" />

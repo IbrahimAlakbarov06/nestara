@@ -1,18 +1,21 @@
 import type { Metadata } from "next";
+import { notFound } from "next/navigation";
 import { ProfileView } from "@/components/students/profile-view";
-import { getStudent, STUDENTS } from "@/lib/data/students";
+import { getStudent, listStudents } from "@/lib/queries/students";
+import { getViewer } from "@/lib/queries/viewer";
 
-export function generateStaticParams() {
-  return STUDENTS.map((s) => ({ id: s.id }));
-}
+type Props = { params: Promise<{ id: string }> };
 
-export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { id } = await params;
-  const s = getStudent(id);
+  const s = await getStudent(id);
   return { title: s ? `${s.name} · Nestara` : "Profile · Nestara" };
 }
 
-export default async function ProfilePage({ params }: { params: Promise<{ id: string }> }) {
+export default async function ProfilePage({ params }: Props) {
   const { id } = await params;
-  return <ProfileView id={id} />;
+  const viewer = await getViewer();
+  const [student, others] = await Promise.all([getStudent(id, viewer?.profileId), listStudents()]);
+  if (!student) notFound();
+  return <ProfileView student={student} others={others} />;
 }

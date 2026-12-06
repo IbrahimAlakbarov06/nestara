@@ -5,11 +5,12 @@ import { useRouter } from "next/navigation";
 import { motion } from "motion/react";
 import {
   ArrowLeft, BadgeCheck, BookOpen, CalendarDays, Cigarette, GraduationCap, Home, Languages, MapPin,
-  Moon, Plane, Sparkles, Target, Wallet, Wifi,
+  Moon, Plane, Sparkles, Target, Users, Wallet, Wifi,
 } from "lucide-react";
 import { SmartImage } from "@/components/shared/smart-image";
 import { Button } from "@/components/ui/button";
 import { ConnectButton } from "./connect-button";
+import { GenderTag } from "./gender-tag";
 import { StudentCard } from "./student-card";
 import { EASE, Reveal } from "@/components/shared/reveal";
 import { CITY_IMAGES } from "@/lib/images";
@@ -77,6 +78,7 @@ export function ProfileView({ student: s, others }: { student: Student; others: 
                     </span>
                   )}
                   <h1 className="display mt-2 text-[clamp(2.2rem,5vw,3.6rem)]">{s.name}</h1>
+                  <GenderTag gender={s.gender} className="mt-2" />
                   <p className="mt-1 text-muted">{[s.age, s.status].filter(Boolean).join(" · ")}</p>
                 </div>
                 <div className="flex gap-2">
@@ -125,6 +127,7 @@ export function ProfileView({ student: s, others }: { student: Student; others: 
                     { icon: Moon, k: t.roommates.sleep, v: s.roommate.sleep },
                     { icon: Sparkles, k: t.roommates.cleaning, v: s.roommate.cleaning },
                     { icon: Cigarette, k: t.roommates.smoking, v: s.roommate.smoking },
+                    { icon: Users, k: t.roommates.genderPref, v: s.roommate.genderPref === "same" ? t.roommates.genderPrefSame : t.roommates.genderPrefAny },
                   ].map((r) => (
                     <div key={r.k} className="flex items-center justify-between gap-4 border-b border-white/[0.06] pb-3.5 text-sm last:border-0 last:pb-0">
                       <span className="flex items-center gap-2 text-muted"><r.icon className="size-4 text-lavender" /> {r.k}</span>

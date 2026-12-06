@@ -51,6 +51,7 @@ async function main() {
           smoking: s.roommate?.smoking ?? null,
           cleaning: s.roommate?.cleaning ?? null,
           sleep: s.roommate?.sleep ?? null,
+          roommateGender: s.roommate?.genderPref ?? null,
           exam: s.study?.exam ?? null,
           examTarget: s.study?.target ?? null,
           examLevel: s.study?.level ?? null,

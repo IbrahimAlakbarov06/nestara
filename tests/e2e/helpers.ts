@@ -79,3 +79,24 @@ export async function findInExplore(page: Page, name: string) {
   await expect(link).toHaveCount(1);
   return link;
 }
+
+/**
+ * From the first optional step: skip interests, fill the roommate step (optionally "Same gender only"),
+ * skip study → profile page.
+ */
+export async function roommateOnly(page: Page, genderPref: "Same gender only" | "Any gender" = "Any gender") {
+  await expect(page.getByPlaceholder(/What are you studying/)).toBeVisible();
+  await skipStep(page);
+  await expect(page.getByText("Looking for a roommate?")).toBeVisible();
+  await page.getByRole("button", { name: "Yes" }).click();
+  await page.getByRole("button", { name: genderPref, exact: true }).click();
+  await page.getByRole("button", { name: "Continue" }).click();
+  await expect(page.getByText("Preparing for an exam?")).toBeVisible();
+  await skipStep(page);
+  await page.waitForURL(/\/profile\//);
+}
+
+/** Desktop Roommates sidebar chip by label. */
+export const filterChip = (page: Page, name: string) => page.locator("aside").getByRole("button", { name, exact: true });
+/** A roommate card by the student's name. */
+export const roommateCard = (page: Page, name: string) => page.getByRole("heading", { name: new RegExp(name) });

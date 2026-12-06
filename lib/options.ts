@@ -1,7 +1,10 @@
-import type { Gender, Accommodation, Cleaning, Exam, Level, Lifestyle, Schedule, Sleep, Smoking, StudyMode } from "@/lib/types";
+import type { Gender, RoommateGender, Accommodation, Cleaning, Exam, Level, Lifestyle, Schedule, Sleep, Smoking, StudyMode } from "@/lib/types";
 
 /** Fixed option lists shared by filters, onboarding/account forms and Zod schemas. */
 export const GENDERS = ["female", "male", "prefer_not_to_say"] as const satisfies readonly Gender[];
+export const ROOMMATE_GENDERS = ["same", "any"] as const satisfies readonly RoommateGender[];
+/** Genders a "same gender only" preference can apply to. */
+export const BINARY_GENDERS = ["female", "male"] as const satisfies readonly Gender[];
 export const ACCOMMODATION = ["Shared apartment", "Student dorm", "Private room", "Studio share"] as const satisfies readonly Accommodation[];
 export const LIFESTYLE = ["Quiet", "Social", "Sporty", "Loves cooking", "Gamer", "Music", "Pet-friendly", "Homebody"] as const satisfies readonly Lifestyle[];
 export const SMOKING = ["Non-smoker", "Outside only", "Smoker"] as const satisfies readonly Smoking[];

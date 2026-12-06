@@ -26,7 +26,15 @@ export function toStudent(r: ProfileRow): Student {
     isDemo: r.userId === null,
     roommate:
       r.budget != null && r.accommodation && r.smoking && r.cleaning && r.sleep
-        ? { budget: r.budget, accommodation: r.accommodation, lifestyle: r.lifestyle, smoking: r.smoking, cleaning: r.cleaning, sleep: r.sleep }
+        ? {
+            budget: r.budget,
+            accommodation: r.accommodation,
+            lifestyle: r.lifestyle,
+            smoking: r.smoking,
+            cleaning: r.cleaning,
+            sleep: r.sleep,
+            genderPref: r.roommateGender ?? "any",
+          }
         : undefined,
     study:
       r.exam && r.examTarget && r.examLevel && r.examSchedule && r.examMode

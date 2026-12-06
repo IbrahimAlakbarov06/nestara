@@ -13,6 +13,7 @@ import {
   nextStep,
   profileErrors,
   profileSchema,
+  sameGenderAllowed,
   type OnboardingStepKey,
   type ProfileInput,
 } from "@/lib/validation/profile";
@@ -34,6 +35,8 @@ async function refreshCompletion(tx: Tx, profileId: string) {
   await tx
     .update(studentProfile)
     .set({
+      // A "same gender only" preference can't outlive a gender that isn't female/male.
+      ...(r.roommateGender === "same" && !sameGenderAllowed(r.gender) ? { roommateGender: "any" as const } : {}),
       basicsCompletedAt: basics ? sql`coalesce(${studentProfile.basicsCompletedAt}, now())` : null,
       profileCompletedAt: c.percent === 100 ? sql`coalesce(${studentProfile.profileCompletedAt}, now())` : null,
     })
@@ -69,6 +72,7 @@ function roommateColumns(r: ProfileInput["roommate"]): ProfilePatch {
     smoking: r?.smoking ?? null,
     cleaning: r?.cleaning ?? null,
     sleep: r?.sleep ?? null,
+    roommateGender: r ? r.genderPref : null,
   };
 }
 
@@ -112,6 +116,9 @@ export async function saveOnboardingStep(
     if (!cur) return fail("notFound");
     // Step 2 needs step 1 to be stored already.
     if (step === "destination" && (!cur.gender || !cur.fromCity)) return fail("onboarding");
+    if (step === "roommate" && patch.roommateGender === "same" && !sameGenderAllowed(cur.gender)) {
+      return fail("invalid", { "roommate.genderPref": "sameGenderNeedsGender" });
+    }
 
     const next = nextStep(step);
     const basics = await db.transaction(async (tx) => {

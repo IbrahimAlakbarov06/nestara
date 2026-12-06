@@ -7,6 +7,7 @@ import { BadgeCheck, CalendarDays, GraduationCap, Home, MapPin, SlidersHorizonta
 import { PageHeader } from "@/components/shared/page-header";
 import { AppearCta } from "@/components/profile/appear-cta";
 import { FilterSelect, ANY } from "@/components/shared/filter-select";
+import { MonthYearPicker } from "@/components/shared/month-year-picker";
 import { Chip } from "@/components/shared/chip";
 import { SmartImage } from "@/components/shared/smart-image";
 import { Slider } from "@/components/ui/slider";
@@ -14,11 +15,13 @@ import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Sheet, SheetContent, SheetTitle, SheetTrigger, SheetClose } from "@/components/ui/sheet";
 import { ConnectButton } from "@/components/students/connect-button";
+import { GenderTag } from "@/components/students/gender-tag";
 import { useStudents } from "@/components/students/students-context";
-import { useI18n } from "@/lib/i18n";
+import { fmt, useI18n } from "@/lib/i18n";
+import { useViewer } from "@/lib/store";
 import { EASE } from "@/components/shared/reveal";
 import { euro, formatMonth, initials, unique } from "@/lib/utils";
-import type { Accommodation, Cleaning, Lifestyle, Sleep, Smoking, Student } from "@/lib/types";
+import type { Accommodation, Cleaning, Gender, Lifestyle, RoommateGender, Sleep, Smoking, Student } from "@/lib/types";
 
 const ACCOMMODATION: Accommodation[] = ["Shared apartment", "Student dorm", "Private room", "Studio share"];
 const LIFESTYLE: Lifestyle[] = ["Quiet", "Social", "Sporty", "Loves cooking", "Gamer", "Music", "Pet-friendly", "Homebody"];
@@ -28,7 +31,10 @@ const SLEEP: Sleep[] = ["Early bird", "Flexible", "Night owl"];
 
 const MAX_BUDGET = 1200;
 
+type GenderFilter = "any" | "female" | "male";
+
 interface Filters {
+  gender: GenderFilter;
   country: string;
   city: string;
   uni: string;
@@ -40,14 +46,33 @@ interface Filters {
   cleaning: Cleaning | null;
   sleep: Sleep | null;
 }
-const EMPTY: Filters = { country: ANY, city: ANY, uni: ANY, arrival: ANY, budget: MAX_BUDGET, accommodation: [], lifestyle: [], smoking: null, cleaning: null, sleep: null };
+const EMPTY: Filters = { gender: "any", country: ANY, city: ANY, uni: ANY, arrival: ANY, budget: MAX_BUDGET, accommodation: [], lifestyle: [], smoking: null, cleaning: null, sleep: null };
 
 const hash = (s: string) => [...s].reduce((a, c) => (a * 31 + c.charCodeAt(0)) % 997, 7);
 
-/** Compatibility = how well a profile matches the habits you've selected. */
-function compatibility(s: Student, f: Filters) {
+/** What the matcher needs to know about the signed-in viewer (null for guests). */
+interface Me {
+  gender: Gender | null;
+  pref: RoommateGender | null;
+}
+
+/** Can these two live together as far as either side's gender preference goes? null = unknown (guest). */
+function genderCompatible(s: Student, me: Me | null): boolean | null {
+  if (!me) return null;
+  const theyAccept = s.roommate!.genderPref !== "same" || (!!me.gender && me.gender === s.gender);
+  const iAccept = me.pref !== "same" || (!!s.gender && s.gender === me.gender);
+  return theyAccept && iAccept;
+}
+
+/**
+ * Compatibility = how well a profile matches the habits you've selected,
+ * plus gender compatibility when either of you prefers a same-gender roommate.
+ */
+function compatibility(s: Student, f: Filters, me: Me | null) {
   const r = s.roommate!;
   const checks: boolean[] = [];
+  const g = genderCompatible(s, me);
+  if (g !== null && (r.genderPref === "same" || me?.pref === "same")) checks.push(g);
   if (f.smoking) checks.push(r.smoking === f.smoking);
   if (f.cleaning) checks.push(r.cleaning === f.cleaning);
   if (f.sleep) checks.push(r.sleep === f.sleep || r.sleep === "Flexible");
@@ -61,20 +86,31 @@ const toggle = <T,>(arr: T[], v: T) => (arr.includes(v) ? arr.filter((x) => x !=
 export function RoommatesView() {
   const { t, lang } = useI18n();
   const all = useStudents();
-  const POOL = useMemo(() => all.filter((s) => s.roommate), [all]);
-  const [f, setF] = useState<Filters>(EMPTY);
+  const viewer = useViewer();
+  const me: Me | null = viewer ? { gender: viewer.gender, pref: viewer.roommateGender } : null;
+  // Your own card isn't a candidate; neither is anyone who only wants a same-gender roommate when that isn't you.
+  const POOL = useMemo(
+    () => all.filter((s) => s.roommate && s.id !== viewer?.profileId && (s.roommate.genderPref !== "same" || !viewer || viewer.gender === s.gender)),
+    [all, viewer]
+  );
+  /** "Same gender only" → results start filtered to your gender. */
+  const defaultGender: GenderFilter = viewer?.roommateGender === "same" && (viewer.gender === "female" || viewer.gender === "male") ? viewer.gender : "any";
+  const defaults: Filters = { ...EMPTY, gender: defaultGender };
+  const [f, setF] = useState<Filters>(defaults);
   const [sort, setSort] = useState<"match" | "budget" | "arrival">("match");
   const set = <K extends keyof Filters>(k: K, v: Filters[K]) => setF((x) => ({ ...x, [k]: v }));
 
   const countries = unique(POOL.map((s) => s.destination.country));
   const cities = unique(POOL.filter((s) => f.country === ANY || s.destination.country === f.country).map((s) => s.destination.city));
   const unis = unique(POOL.filter((s) => f.city === ANY || s.destination.city === f.city).map((s) => s.university));
-  const months = unique(POOL.map((s) => s.arrival));
+  const months = unique(POOL.map((s) => s.arrival).filter((m) => /^\d{4}-\d{2}$/.test(m)));
 
   const results = useMemo(() => {
     const list = POOL.filter((s) => {
       const r = s.roommate!;
       return (
+        // A gender filter only matches people who stated that gender ("prefer not to say" is never included).
+        (f.gender === "any" || s.gender === f.gender) &&
         (f.country === ANY || s.destination.country === f.country) &&
         (f.city === ANY || s.destination.city === f.city) &&
         (f.uni === ANY || s.university === f.uni) &&
@@ -86,29 +122,47 @@ export function RoommatesView() {
         (!f.cleaning || r.cleaning === f.cleaning) &&
         (!f.sleep || r.sleep === f.sleep)
       );
-    }).map((s) => ({ s, score: compatibility(s, f) }));
+    }).map((s) => ({ s, score: compatibility(s, f, me) }));
     return list.sort((a, b) =>
       sort === "match" ? b.score - a.score : sort === "budget" ? a.s.roommate!.budget - b.s.roommate!.budget : a.s.arrival.localeCompare(b.s.arrival)
     );
-  }, [f, sort, POOL]);
+  }, [f, sort, POOL, viewer]);
 
   const activeCount =
+    (f.gender !== defaultGender ? 1 : 0) +
     [f.country, f.city, f.uni, f.arrival].filter((x) => x !== ANY).length +
     (f.budget < MAX_BUDGET ? 1 : 0) +
     f.accommodation.length + f.lifestyle.length + [f.smoking, f.cleaning, f.sleep].filter(Boolean).length;
 
   const panel = (
     <div className="space-y-6">
+      <div>
+        <Group label={t.roommates.gender}>
+          {(["any", "female", "male"] as const).map((g) => (
+            <Chip key={g} active={f.gender === g} onClick={() => set("gender", g)} className="flex-1 justify-center">
+              {g === "any" ? t.roommates.genderAny : t.profile.gender[g]}
+            </Chip>
+          ))}
+        </Group>
+        {defaultGender !== "any" && f.gender === defaultGender && (
+          <p className="mt-2 px-1 text-[11.5px] leading-relaxed text-muted-2">
+            {fmt(t.roommates.genderDefaultHint, { gender: t.profile.genderGroup[defaultGender] })}
+          </p>
+        )}
+      </div>
       <div className="grid gap-3">
         <FilterSelect label={t.roommates.country} value={f.country} onChange={(v) => setF((x) => ({ ...x, country: v, city: ANY, uni: ANY }))} anyLabel={t.explore.any} options={countries.map((c) => ({ value: c, label: c }))} />
         <FilterSelect label={t.roommates.city} value={f.city} onChange={(v) => setF((x) => ({ ...x, city: v, uni: ANY }))} anyLabel={t.explore.any} options={cities.map((c) => ({ value: c, label: c }))} />
         <FilterSelect label={t.explore.university} value={f.uni} onChange={(v) => set("uni", v)} anyLabel={t.explore.any} options={unis.map((c) => ({ value: c, label: c }))} />
-        <FilterSelect label={t.explore.arrival} value={f.arrival} onChange={(v) => set("arrival", v)} anyLabel={t.explore.any} options={months.map((m) => ({ value: m, label: formatMonth(m, lang) }))} />
+        <div>
+          <span className="mb-1.5 block px-1 font-mono text-[10px] uppercase tracking-[0.18em] text-muted-2">{t.explore.arrival}</span>
+          <MonthYearPicker value={f.arrival === ANY ? "" : f.arrival} onChange={(v) => set("arrival", v || ANY)} available={months} anyLabel={t.explore.any} aria-label={t.explore.arrival} />
+        </div>
       </div>
 
       <Group label={t.roommates.budget} right={f.budget >= MAX_BUDGET ? `${euro(MAX_BUDGET)}+` : `≤ ${euro(f.budget)}`}>
         <Slider value={[f.budget]} min={250} max={MAX_BUDGET} step={25} onValueChange={([v]) => set("budget", v)} />
-        <div className="mt-1 flex justify-between font-mono text-[10px] text-muted-2">
+        <div className="mt-1 flex w-full justify-between font-mono text-[10px] text-muted-2">
           <span>€250</span>
           <span>€1,200+</span>
         </div>
@@ -158,7 +212,7 @@ export function RoommatesView() {
                 {activeCount > 0 && <span className="grid size-5 place-items-center rounded-full bg-lavender text-[10px] font-bold text-ink">{activeCount}</span>}
               </p>
               {activeCount > 0 && (
-                <button onClick={() => setF(EMPTY)} className="text-xs text-muted hover:text-foreground cursor-pointer">{t.explore.clear}</button>
+                <button onClick={() => setF(defaults)} className="text-xs text-muted hover:text-foreground cursor-pointer">{t.explore.clear}</button>
               )}
             </div>
             {panel}
@@ -181,7 +235,7 @@ export function RoommatesView() {
                   <SheetTitle className="mb-5 text-lg font-bold">{t.roommates.filters}</SheetTitle>
                   <div data-lenis-prevent className="no-scrollbar -mx-1 min-h-0 overflow-y-auto px-1 pb-4">{panel}</div>
                   <div className="flex gap-2 border-t border-white/10 pt-4">
-                    <Button variant="ghost" onClick={() => setF(EMPTY)}>{t.explore.clear}</Button>
+                    <Button variant="ghost" onClick={() => setF(defaults)}>{t.explore.clear}</Button>
                     <SheetClose asChild>
                       <Button className="flex-1">{t.roommates.showResults} ({results.length})</Button>
                     </SheetClose>
@@ -213,7 +267,7 @@ export function RoommatesView() {
             <div className="card mt-6 flex flex-col items-center rounded-[26px] px-6 py-16 text-center">
               <SearchX className="size-10 text-lavender" />
               <p className="mt-4 text-lg font-semibold">{t.explore.empty}</p>
-              <Button className="mt-6" onClick={() => setF(EMPTY)}>{t.explore.clear}</Button>
+              <Button className="mt-6" onClick={() => setF(defaults)}>{t.explore.clear}</Button>
             </div>
           )}
         </div>
@@ -268,6 +322,7 @@ function RoommateCard({ s, score, i }: { s: Student; score: number; i: number })
             <h3 className="flex items-center gap-1.5 text-lg font-bold tracking-tight">
               {s.name}{s.age ? <>, <span className="font-medium text-muted">{s.age}</span></> : null}
               {s.verified && <BadgeCheck className="size-4 text-lavender" />}
+              <GenderTag gender={s.gender} iconOnly className="ml-0.5" />
             </h3>
             <p className="mt-0.5 flex items-center gap-1.5 text-[12.5px] text-muted">
               <GraduationCap className="size-3.5 text-lavender" /> {s.university}
@@ -292,6 +347,9 @@ function RoommateCard({ s, score, i }: { s: Student; score: number; i: number })
         <p className="mt-3 line-clamp-2 text-[13.5px] leading-relaxed text-muted">{s.bio}</p>
 
         <div className="mt-3 flex flex-wrap gap-1.5">
+          {r.genderPref === "same" && (
+            <span className="rounded-full border border-orchid/25 bg-orchid/10 px-2.5 py-1 text-[11px] text-orchid">{t.roommates.genderPrefSame}</span>
+          )}
           {[r.sleep, r.cleaning, ...r.lifestyle].map((x) => (
             <span key={x} className="rounded-full border border-white/[0.08] bg-white/[0.04] px-2.5 py-1 text-[11px] text-lavender-2">{x}</span>
           ))}

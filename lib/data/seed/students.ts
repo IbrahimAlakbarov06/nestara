@@ -18,7 +18,7 @@ export const STUDENTS: Student[] = [
     bio: "Starting Computer Science at TU Berlin. Looking for a calm flatmate in Kreuzberg or Neukölln and people to explore the city's café scene with.",
     languages: ["Azerbaijani", "English", "German (B1)"],
     verified: true,
-    roommate: { budget: 650, accommodation: "Shared apartment", lifestyle: ["Quiet", "Loves cooking", "Music"], smoking: "Non-smoker", cleaning: "Very tidy", sleep: "Early bird" },
+    roommate: { budget: 650, accommodation: "Shared apartment", lifestyle: ["Quiet", "Loves cooking", "Music"], smoking: "Non-smoker", cleaning: "Very tidy", sleep: "Early bird", genderPref: "same" },
     study: { exam: "IELTS", target: "7.5", level: "Upper-intermediate", schedule: "Evenings", mode: "Online" },
   },
   {
@@ -36,7 +36,7 @@ export const STUDENTS: Student[] = [
     bio: "Exchange semester in Warsaw for Economics. Happy to split a 2-bedroom near the centre — I cook a mean plov and I'm always up for a weekend trip.",
     languages: ["Azerbaijani", "English", "Russian"],
     verified: true,
-    roommate: { budget: 450, accommodation: "Shared apartment", lifestyle: ["Social", "Sporty", "Loves cooking"], smoking: "Non-smoker", cleaning: "Tidy", sleep: "Flexible" },
+    roommate: { budget: 450, accommodation: "Shared apartment", lifestyle: ["Social", "Sporty", "Loves cooking"], smoking: "Non-smoker", cleaning: "Tidy", sleep: "Flexible", genderPref: "any" },
   },
   {
     id: "nigar-hasanova",
@@ -52,7 +52,7 @@ export const STUDENTS: Student[] = [
     interests: ["Literature", "Bosphorus walks", "Yoga", "Film"],
     bio: "Preparing for YÖS and dreaming of Boğaziçi. Would love a study buddy for the maths section and a female flatmate on the Asian side.",
     languages: ["Azerbaijani", "Turkish", "English"],
-    roommate: { budget: 400, accommodation: "Student dorm", lifestyle: ["Quiet", "Homebody"], smoking: "Non-smoker", cleaning: "Very tidy", sleep: "Early bird" },
+    roommate: { budget: 400, accommodation: "Student dorm", lifestyle: ["Quiet", "Homebody"], smoking: "Non-smoker", cleaning: "Very tidy", sleep: "Early bird", genderPref: "same" },
     study: { exam: "YÖS", target: "85+", level: "Intermediate", schedule: "Weekends", mode: "Both" },
   },
   {
@@ -70,7 +70,7 @@ export const STUDENTS: Student[] = [
     bio: "Master's in Architecture at PoliMi. Looking for flatmates who don't mind sketches all over the living room and a good aperitivo spot.",
     languages: ["Azerbaijani", "English", "Italian (A2)"],
     verified: true,
-    roommate: { budget: 750, accommodation: "Private room", lifestyle: ["Music", "Sporty"], smoking: "Outside only", cleaning: "Tidy", sleep: "Night owl" },
+    roommate: { budget: 750, accommodation: "Private room", lifestyle: ["Music", "Sporty"], smoking: "Outside only", cleaning: "Tidy", sleep: "Night owl", genderPref: "any" },
     study: { exam: "IELTS", target: "7.0", level: "Upper-intermediate", schedule: "Mornings", mode: "Online" },
   },
   {
@@ -87,7 +87,7 @@ export const STUDENTS: Student[] = [
     interests: ["Medicine", "Thermal baths", "Painting", "Hiking"],
     bio: "Transferring to Semmelweis for Medicine through Stipendium Hungaricum. Early riser, quiet, and serious about study — but never say no to a thermal bath.",
     languages: ["Azerbaijani", "English", "Russian"],
-    roommate: { budget: 500, accommodation: "Shared apartment", lifestyle: ["Quiet", "Pet-friendly"], smoking: "Non-smoker", cleaning: "Very tidy", sleep: "Early bird" },
+    roommate: { budget: 500, accommodation: "Shared apartment", lifestyle: ["Quiet", "Pet-friendly"], smoking: "Non-smoker", cleaning: "Very tidy", sleep: "Early bird", genderPref: "same" },
     study: { exam: "TOEFL", target: "100", level: "Advanced", schedule: "Mornings", mode: "Online" },
   },
   {
@@ -104,7 +104,7 @@ export const STUDENTS: Student[] = [
     interests: ["Debate", "Finance", "Basketball", "Podcasts"],
     bio: "Heading to KCL for Economics & Management. London rent is wild, so I'm hunting for flatmates in zones 2–3 who are social but respect exam weeks.",
     languages: ["Azerbaijani", "English"],
-    roommate: { budget: 1100, accommodation: "Shared apartment", lifestyle: ["Social", "Sporty", "Gamer"], smoking: "Non-smoker", cleaning: "Tidy", sleep: "Night owl" },
+    roommate: { budget: 1100, accommodation: "Shared apartment", lifestyle: ["Social", "Sporty", "Gamer"], smoking: "Non-smoker", cleaning: "Tidy", sleep: "Night owl", genderPref: "any" },
     study: { exam: "IELTS", target: "8.0", level: "Advanced", schedule: "Evenings", mode: "Offline" },
   },
   {
@@ -122,7 +122,7 @@ export const STUDENTS: Student[] = [
     bio: "Erasmus semester in Vienna studying Linguistics. I bake on Sundays, run on Wednesdays and want a flat full of different languages.",
     languages: ["Czech", "English", "German"],
     verified: true,
-    roommate: { budget: 600, accommodation: "Shared apartment", lifestyle: ["Social", "Loves cooking", "Sporty"], smoking: "Non-smoker", cleaning: "Tidy", sleep: "Early bird" },
+    roommate: { budget: 600, accommodation: "Shared apartment", lifestyle: ["Social", "Loves cooking", "Sporty"], smoking: "Non-smoker", cleaning: "Tidy", sleep: "Early bird", genderPref: "any" },
   },
   {
     id: "kenan-huseynov",
@@ -138,7 +138,7 @@ export const STUDENTS: Student[] = [
     interests: ["Robotics", "Chess", "Gaming", "Hackathons"],
     bio: "Transferring to METU Mechanical Engineering. Night owl, gamer, clean kitchen guy. Looking for a dorm buddy and an ALES study group later.",
     languages: ["Azerbaijani", "Turkish", "English"],
-    roommate: { budget: 300, accommodation: "Student dorm", lifestyle: ["Gamer", "Quiet"], smoking: "Non-smoker", cleaning: "Tidy", sleep: "Night owl" },
+    roommate: { budget: 300, accommodation: "Student dorm", lifestyle: ["Gamer", "Quiet"], smoking: "Non-smoker", cleaning: "Tidy", sleep: "Night owl", genderPref: "any" },
     study: { exam: "ALES", target: "80+", level: "Intermediate", schedule: "Evenings", mode: "Online" },
   },
   {
@@ -156,7 +156,7 @@ export const STUDENTS: Student[] = [
     bio: "MSc in Data Science at UofT. Moving across the ocean alone, so I'd love to know who else from the Caucasus is landing in Toronto this fall.",
     languages: ["Azerbaijani", "English", "Turkish"],
     verified: true,
-    roommate: { budget: 1000, accommodation: "Shared apartment", lifestyle: ["Music", "Social"], smoking: "Non-smoker", cleaning: "Very tidy", sleep: "Flexible" },
+    roommate: { budget: 1000, accommodation: "Shared apartment", lifestyle: ["Music", "Social"], smoking: "Non-smoker", cleaning: "Very tidy", sleep: "Flexible", genderPref: "any" },
     study: { exam: "TOEFL", target: "105", level: "Advanced", schedule: "Weekends", mode: "Online" },
   },
   {
@@ -173,7 +173,7 @@ export const STUDENTS: Student[] = [
     interests: ["AI", "Cricket", "Cooking", "Street photography"],
     bio: "MSc Computer Science at HU Berlin. I'll cook biryani for the whole flat once a week. Prefer quiet weekdays, lively weekends.",
     languages: ["Hindi", "English", "German (A2)"],
-    roommate: { budget: 700, accommodation: "Shared apartment", lifestyle: ["Loves cooking", "Social"], smoking: "Non-smoker", cleaning: "Tidy", sleep: "Flexible" },
+    roommate: { budget: 700, accommodation: "Shared apartment", lifestyle: ["Loves cooking", "Social"], smoking: "Non-smoker", cleaning: "Tidy", sleep: "Flexible", genderPref: "any" },
     study: { exam: "IELTS", target: "7.5", level: "Upper-intermediate", schedule: "Evenings", mode: "Online" },
   },
   {
@@ -190,7 +190,7 @@ export const STUDENTS: Student[] = [
     interests: ["K-indie", "Travel vlogs", "Museums", "Tea"],
     bio: "Exchange semester in Prague. I document everything on video, so expect cameo invites. Looking for a flatmate who likes slow mornings and tea.",
     languages: ["Korean", "English"],
-    roommate: { budget: 550, accommodation: "Studio share", lifestyle: ["Quiet", "Music", "Homebody"], smoking: "Non-smoker", cleaning: "Very tidy", sleep: "Flexible" },
+    roommate: { budget: 550, accommodation: "Studio share", lifestyle: ["Quiet", "Music", "Homebody"], smoking: "Non-smoker", cleaning: "Very tidy", sleep: "Flexible", genderPref: "any" },
   },
   {
     id: "rauf-ismayilov",
@@ -206,7 +206,7 @@ export const STUDENTS: Student[] = [
     interests: ["Football", "Video editing", "Gym", "Startups"],
     bio: "SAT + YÖS season. Targeting ITU Computer Engineering. Need a gym buddy, a study buddy and ideally someone to share a flat in Maslak with.",
     languages: ["Azerbaijani", "Turkish", "English"],
-    roommate: { budget: 450, accommodation: "Shared apartment", lifestyle: ["Sporty", "Social", "Gamer"], smoking: "Non-smoker", cleaning: "Relaxed", sleep: "Night owl" },
+    roommate: { budget: 450, accommodation: "Shared apartment", lifestyle: ["Sporty", "Social", "Gamer"], smoking: "Non-smoker", cleaning: "Relaxed", sleep: "Night owl", genderPref: "any" },
     study: { exam: "SAT", target: "1450", level: "Intermediate", schedule: "Weekends", mode: "Offline" },
   },
   {
@@ -223,7 +223,7 @@ export const STUDENTS: Student[] = [
     interests: ["Turkish", "Cooking", "History", "Ferries"],
     bio: "Master's exchange at Koç. Learning Turkish (send help!) and looking for a TÖMER study partner plus a flat near Beşiktaş.",
     languages: ["Italian", "English", "Turkish (A1)"],
-    roommate: { budget: 550, accommodation: "Shared apartment", lifestyle: ["Loves cooking", "Social", "Pet-friendly"], smoking: "Outside only", cleaning: "Tidy", sleep: "Flexible" },
+    roommate: { budget: 550, accommodation: "Shared apartment", lifestyle: ["Loves cooking", "Social", "Pet-friendly"], smoking: "Outside only", cleaning: "Tidy", sleep: "Flexible", genderPref: "any" },
     study: { exam: "TÖMER", target: "B2", level: "Beginner", schedule: "Evenings", mode: "Both" },
   },
   {
@@ -240,7 +240,7 @@ export const STUDENTS: Student[] = [
     interests: ["Climbing", "Synths", "Street food", "K-dramas"],
     bio: "Exchange at Yonsei for one semester. Want to share a place in Sinchon and find people who'll go to night markets at 1am.",
     languages: ["German", "English", "Korean (A1)"],
-    roommate: { budget: 650, accommodation: "Studio share", lifestyle: ["Sporty", "Music", "Social"], smoking: "Non-smoker", cleaning: "Relaxed", sleep: "Night owl" },
+    roommate: { budget: 650, accommodation: "Studio share", lifestyle: ["Sporty", "Music", "Social"], smoking: "Non-smoker", cleaning: "Relaxed", sleep: "Night owl", genderPref: "any" },
   },
   {
     id: "zahra-ahmadi",
@@ -256,7 +256,7 @@ export const STUDENTS: Student[] = [
     interests: ["Architecture", "Sketching", "Poetry", "Dance"],
     bio: "Starting Architecture at PW. Looking for a female flatmate near Pole Mokotowskie and a Duolingo English Test study partner.",
     languages: ["Persian", "Azerbaijani", "English"],
-    roommate: { budget: 420, accommodation: "Shared apartment", lifestyle: ["Music", "Quiet"], smoking: "Non-smoker", cleaning: "Very tidy", sleep: "Early bird" },
+    roommate: { budget: 420, accommodation: "Shared apartment", lifestyle: ["Music", "Quiet"], smoking: "Non-smoker", cleaning: "Very tidy", sleep: "Early bird", genderPref: "any" },
     study: { exam: "Duolingo", target: "125", level: "Intermediate", schedule: "Flexible", mode: "Online" },
   },
 ];

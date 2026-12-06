@@ -19,6 +19,7 @@ import type {
   Level,
   Lifestyle,
   OnboardingStep,
+  RoommateGender,
   Schedule,
   Sleep,
   Smoking,
@@ -65,6 +66,7 @@ export const studentProfile = pgTable(
     smoking: text("smoking").$type<Smoking>(),
     cleaning: text("cleaning").$type<Cleaning>(),
     sleep: text("sleep").$type<Sleep>(),
+    roommateGender: text("roommate_gender").$type<RoommateGender>(), // NULL = any
 
     // Exam prep (NULL exam = not preparing)
     exam: text("exam").$type<Exam>(),

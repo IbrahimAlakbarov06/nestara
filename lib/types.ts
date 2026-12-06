@@ -2,6 +2,8 @@
 // into these shapes in lib/queries/*.
 
 export type Gender = "female" | "male" | "prefer_not_to_say";
+/** Who someone wants to live with. "same" needs the user's own gender to be female or male. */
+export type RoommateGender = "same" | "any";
 
 /** Onboarding progress: two required steps, then optional ones. */
 export type OnboardingStep = "basics" | "destination" | "interests" | "roommate" | "study" | "done";
@@ -49,6 +51,7 @@ export interface Student {
     smoking: Smoking;
     cleaning: Cleaning;
     sleep: Sleep;
+    genderPref: RoommateGender;
   };
   study?: {
     exam: Exam;
@@ -122,6 +125,9 @@ export interface Viewer {
   profileId: string;
   name: string;
   photo: string | null;
+  gender: Gender | null;
+  /** The viewer's roommate gender preference (null = not looking for a roommate). */
+  roommateGender: RoommateGender | null;
   /** Required basics saved → listed everywhere and allowed to act. */
   basics: boolean;
   /** 0–100, see lib/completeness.ts */

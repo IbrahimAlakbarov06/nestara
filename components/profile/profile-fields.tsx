@@ -17,6 +17,7 @@ import {
   ACCOMMODATION,
   CLEANING,
   GENDERS,
+  ROOMMATE_GENDERS,
   LEVELS,
   LIFESTYLE,
   MODES,
@@ -26,12 +27,12 @@ import {
   SUGGESTED_INTERESTS,
 } from "@/lib/options";
 import { cn, euro } from "@/lib/utils";
-import type { ProfileErrors, ProfileInput } from "@/lib/validation/profile";
+import { sameGenderAllowed, type ProfileErrors, type ProfileInput } from "@/lib/validation/profile";
 
 type Roommate = NonNullable<ProfileInput["roommate"]>;
 type Study = NonNullable<ProfileInput["study"]>;
 
-export const DEFAULT_ROOMMATE: Roommate = { budget: 500, accommodation: "Shared apartment", lifestyle: [], smoking: "Non-smoker", cleaning: "Tidy", sleep: "Flexible" };
+export const DEFAULT_ROOMMATE: Roommate = { budget: 500, accommodation: "Shared apartment", lifestyle: [], smoking: "Non-smoker", cleaning: "Tidy", sleep: "Flexible", genderPref: "any" };
 export const DEFAULT_STUDY: Study = { exam: "IELTS", target: "", level: "Intermediate", schedule: "Evenings", mode: "Online" };
 
 export interface SectionProps {
@@ -96,7 +97,17 @@ export function BasicsSection({ value, set, errors }: SectionProps) {
       <Field label={t.onboarding.gender} error={err("gender")} className="sm:col-span-2">
         <div role="radiogroup" aria-label={t.onboarding.gender} className="grid grid-cols-1 gap-1.5 min-[420px]:grid-cols-3">
           {GENDERS.map((g) => (
-            <Chip key={g} active={value.gender === g} onClick={() => set({ gender: g })} className="h-10 justify-center">
+            <Chip
+              key={g}
+              active={value.gender === g}
+              onClick={() =>
+                set({
+                  gender: g,
+                  ...(value.roommate?.genderPref === "same" && !sameGenderAllowed(g) ? { roommate: { ...value.roommate, genderPref: "any" as const } } : {}),
+                })
+              }
+              className="h-10 justify-center"
+            >
               {t.profile.gender[g]}
             </Chip>
           ))}
@@ -189,6 +200,7 @@ export function RoommateSection({ value, set, errors }: SectionProps) {
   const err = useErr(errors);
   const r = value.roommate;
   const patch = (p: Partial<Roommate>) => set({ roommate: { ...(r ?? DEFAULT_ROOMMATE), ...p } });
+  const sameOk = sameGenderAllowed(value.gender);
   return (
     <div className="space-y-5">
       <YesNo label={t.onboarding.lookingRoommate} on={!!r} onChange={(v) => set({ roommate: v ? (r ?? DEFAULT_ROOMMATE) : null })} />
@@ -203,6 +215,28 @@ export function RoommateSection({ value, set, errors }: SectionProps) {
               <PickSelect label={t.roommates.smoking} value={r.smoking} options={SMOKING} onChange={(v) => patch({ smoking: v })} />
               <PickSelect label={t.roommates.cleaning} value={r.cleaning} options={CLEANING} onChange={(v) => patch({ cleaning: v })} />
               <PickSelect label={t.roommates.sleep} value={r.sleep} options={SLEEP} onChange={(v) => patch({ sleep: v })} />
+              <Field
+                label={t.roommates.genderPref}
+                className="sm:col-span-2"
+                error={err("roommate.genderPref")}
+                hint={!sameOk ? <p className="px-1 pt-1.5 text-[11.5px] text-muted-2">{t.roommates.genderPrefHint}</p> : null}
+              >
+                <div role="radiogroup" aria-label={t.roommates.genderPref} className="flex gap-1.5">
+                  {ROOMMATE_GENDERS.map((g) => {
+                    const disabled = g === "same" && !sameOk;
+                    return (
+                      <Chip
+                        key={g}
+                        active={r.genderPref === g}
+                        onClick={disabled ? undefined : () => patch({ genderPref: g })}
+                        className={cn("h-9 flex-1 justify-center", disabled && "cursor-not-allowed opacity-40")}
+                      >
+                        {g === "same" ? t.roommates.genderPrefSame : t.roommates.genderPrefAny}
+                      </Chip>
+                    );
+                  })}
+                </div>
+              </Field>
               <Field label={t.roommates.lifestyle} className="sm:col-span-2" error={err("roommate.lifestyle")}>
                 <div className="flex flex-wrap gap-2">
                   {LIFESTYLE.map((l) => (

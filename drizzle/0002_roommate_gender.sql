@@ -1,0 +1,1 @@
+ALTER TABLE "student_profile" ADD COLUMN "roommate_gender" text;

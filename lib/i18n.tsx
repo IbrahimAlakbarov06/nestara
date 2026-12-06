@@ -118,6 +118,14 @@ const en = {
     showResults: "Show results",
     perMonth: "/mo",
     years: "y/o",
+    gender: "Gender",
+    genderAny: "Any",
+    genderPref: "Roommate gender",
+    genderPrefSame: "Same gender only",
+    genderPrefAny: "Any gender",
+    genderPrefHint: "Pick female or male under “About you” to use “Same gender only”.",
+    genderDefaultHint: "Showing {gender} students, as in your roommate preferences.",
+    genderMismatch: "Prefers a roommate of the same gender",
   },
   study: {
     eyebrow: "Study buddy",
@@ -293,6 +301,7 @@ const en = {
       tooMany: "Up to 10 items",
       budgetRange: "Budget must be between €100 and €3,000",
       arrivalInvalid: "Pick a month",
+      sameGenderNeedsGender: "Pick female or male under “About you” first",
     },
   },
   account: {
@@ -352,6 +361,7 @@ const en = {
   },
   profile: {
     gender: { female: "Female", male: "Male", prefer_not_to_say: "Prefer not to say" },
+    genderGroup: { female: "female", male: "male" },
     completeness: "Profile {n}% complete",
     complete: "Your profile is complete",
     add: {
@@ -521,6 +531,14 @@ const az: Dict = {
     showResults: "Nəticələri göstər",
     perMonth: "/ay",
     years: "yaş",
+    gender: "Cins",
+    genderAny: "Hamısı",
+    genderPref: "Otaq yoldaşının cinsi",
+    genderPrefSame: "Yalnız eyni cins",
+    genderPrefAny: "Fərqi yoxdur",
+    genderPrefHint: "“Yalnız eyni cins” seçimi üçün “Haqqında” bölməsində qadın və ya kişi seç.",
+    genderDefaultHint: "Otaq yoldaşı seçimlərinə uyğun olaraq {gender} tələbələr göstərilir.",
+    genderMismatch: "Eyni cinsdən otaq yoldaşı istəyir",
   },
   study: {
     eyebrow: "Study buddy",
@@ -696,6 +714,7 @@ const az: Dict = {
       tooMany: "10-a qədər seçim",
       budgetRange: "Büdcə €100 ilə €3,000 arasında olmalıdır",
       arrivalInvalid: "Ay seç",
+      sameGenderNeedsGender: "Əvvəlcə “Haqqında” bölməsində qadın və ya kişi seç",
     },
   },
   account: {
@@ -755,6 +774,7 @@ const az: Dict = {
   },
   profile: {
     gender: { female: "Qadın", male: "Kişi", prefer_not_to_say: "Qeyd etmək istəmirəm" },
+    genderGroup: { female: "qadın", male: "kişi" },
     completeness: "Profil {n}% tamamlanıb",
     complete: "Profilin tamamlanıb",
     add: {

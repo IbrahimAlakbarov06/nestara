@@ -1,12 +1,12 @@
 import { z } from "zod";
-import { ACCOMMODATION, CLEANING, EXAM_IDS, GENDERS, LEVELS, LIFESTYLE, MODES, SCHEDULES, SLEEP, SMOKING } from "@/lib/options";
+import { ACCOMMODATION, BINARY_GENDERS, CLEANING, EXAM_IDS, GENDERS, ROOMMATE_GENDERS, LEVELS, LIFESTYLE, MODES, SCHEDULES, SLEEP, SMOKING } from "@/lib/options";
 import type { OnboardingStep } from "@/lib/types";
 
 /**
  * Student profile — shared by onboarding, /account and the saveProfile Server Action.
  * Messages are keys of `t.onboarding.errors`.
  */
-export type ProfileErrorCode = "required" | "tooLong" | "tooMany" | "budgetRange" | "arrivalInvalid";
+export type ProfileErrorCode = "required" | "tooLong" | "tooMany" | "budgetRange" | "arrivalInvalid" | "sameGenderNeedsGender";
 const E = (c: ProfileErrorCode) => ({ error: c });
 
 const req = (max: number) => z.string().trim().min(1, E("required")).max(max, E("tooLong"));
@@ -19,6 +19,7 @@ export const roommateSchema = z.object({
   smoking: z.enum(SMOKING),
   cleaning: z.enum(CLEANING),
   sleep: z.enum(SLEEP),
+  genderPref: z.enum(ROOMMATE_GENDERS),
 });
 
 export const studySchema = z.object({
@@ -54,11 +55,20 @@ export const interestsSchema = z.object({
   bio: opt(400),
 });
 
-export const profileSchema = basicsSchema.extend({
-  ...interestsSchema.shape,
-  roommate: roommateSchema.nullable(),
-  study: studySchema.nullable(),
-});
+/** "Same gender only" is only meaningful when your own gender is female or male. */
+export const sameGenderAllowed = (gender: string | null | undefined) => (BINARY_GENDERS as readonly string[]).includes(gender ?? "");
+
+export const profileSchema = basicsSchema
+  .extend({
+    ...interestsSchema.shape,
+    roommate: roommateSchema.nullable(),
+    study: studySchema.nullable(),
+  })
+  .superRefine((v, ctx) => {
+    if (v.roommate?.genderPref === "same" && !sameGenderAllowed(v.gender)) {
+      ctx.addIssue({ code: "custom", path: ["roommate", "genderPref"], message: "sameGenderNeedsGender" });
+    }
+  });
 
 export type ProfileInput = Omit<z.input<typeof profileSchema>, "gender"> & { gender: z.input<typeof profileSchema>["gender"] | "" };
 export type ProfileData = z.output<typeof profileSchema>;
@@ -99,7 +109,7 @@ export function profileErrors(issues: { path: PropertyKey[]; message: string }[]
   const out: ProfileErrors = {};
   for (const i of issues) {
     const k = i.path.slice(0, 2).map(String).join(".");
-    const code = (["required", "tooLong", "tooMany", "budgetRange", "arrivalInvalid"] as const).includes(i.message as ProfileErrorCode)
+    const code = (["required", "tooLong", "tooMany", "budgetRange", "arrivalInvalid", "sameGenderNeedsGender"] as const).includes(i.message as ProfileErrorCode)
       ? (i.message as ProfileErrorCode)
       : "required";
     if (!out[k]) out[k] = code;

@@ -79,6 +79,11 @@ export function PasswordField({
         <Input
           id={id}
           type={show ? "text" : "password"}
+          // When shown as text, mobile keyboards would otherwise capitalise/autocorrect the
+          // password, so the saved password differs from what the user types at login.
+          autoCapitalize="none"
+          autoCorrect="off"
+          spellCheck={false}
           aria-invalid={!!error}
           className={cn("pr-12", error && "border-rose-400/50 focus:border-rose-400/60 focus:ring-rose-400/10")}
           {...props}

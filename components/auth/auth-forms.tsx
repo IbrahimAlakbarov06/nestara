@@ -111,6 +111,9 @@ export function RegisterForm({ next }: { next?: string }) {
         name="email"
         autoComplete="email"
         inputMode="email"
+        autoCapitalize="none"
+        autoCorrect="off"
+        spellCheck={false}
         placeholder={t.auth.emailPlaceholder}
         value={values.email}
         onChange={update("email")}
@@ -203,6 +206,9 @@ export function LoginForm({ next }: { next?: string }) {
         name="email"
         autoComplete="email"
         inputMode="email"
+        autoCapitalize="none"
+        autoCorrect="off"
+        spellCheck={false}
         placeholder={t.auth.emailPlaceholder}
         value={values.email}
         onChange={update("email")}

@@ -58,6 +58,8 @@ export const studentProfile = pgTable(
     bio: text("bio"),
     languages: text("languages").array().notNull().default(sql`'{}'::text[]`),
     verified: boolean("verified").notNull().default(false),
+    /** Seeded demo student (no account; auto-accepts and auto-replies). Hidden when SHOW_DEMO_DATA=false. */
+    isDemo: boolean("is_demo").notNull().default(false),
 
     // Roommate preferences (NULL budget = not looking)
     budget: integer("budget"),
@@ -148,6 +150,8 @@ export const studyGroup = pgTable(
     meetingLink: text("meeting_link"), // members only
     capacity: integer("capacity").notNull(),
     visibility: text("visibility").$type<(typeof groupVisibility)[number]>().notNull().default("public"),
+    /** Seeded demo group (owned by a demo profile). Hidden when SHOW_DEMO_DATA=false. */
+    isDemo: boolean("is_demo").notNull().default(false),
     hostId: text("host_id")
       .notNull()
       .references(() => studentProfile.id, { onDelete: "cascade" }),
@@ -218,6 +222,8 @@ export const post = pgTable(
     title: text("title").notNull(),
     body: text("body").notNull(),
     baseLikes: integer("base_likes").notNull().default(0),
+    /** Seeded demo post. Hidden when SHOW_DEMO_DATA=false. */
+    isDemo: boolean("is_demo").notNull().default(false),
     createdAt: createdAt(),
     updatedAt: timestamp("updated_at", { withTimezone: true })
       .defaultNow()

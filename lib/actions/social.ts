@@ -3,6 +3,7 @@
 import { and, asc, eq, gt, ne, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/lib/db";
+import { demoFilter, showDemoData } from "@/lib/demo";
 import {
   comment,
   connection,
@@ -66,7 +67,11 @@ export async function togglePostLike(postId: string): Promise<ActionResult<{ lik
     const viewer = await requireMember();
     const pid = id.safeParse(postId);
     if (!pid.success) return fail("invalid");
-    const [p] = await db.select({ id: post.id, baseLikes: post.baseLikes }).from(post).where(eq(post.id, pid.data)).limit(1);
+    const [p] = await db
+      .select({ id: post.id, baseLikes: post.baseLikes })
+      .from(post)
+      .where(and(eq(post.id, pid.data), await demoFilter(post.isDemo)))
+      .limit(1);
     if (!p) return fail("notFound");
 
     const removed = await db
@@ -86,7 +91,11 @@ export async function addComment(postId: string, text: string): Promise<ActionRe
     const viewer = await requireMember();
     const r = commentSchema.safeParse({ postId, text });
     if (!r.success) return fail("invalid");
-    const [p] = await db.select({ id: post.id }).from(post).where(eq(post.id, r.data.postId)).limit(1);
+    const [p] = await db
+      .select({ id: post.id })
+      .from(post)
+      .where(and(eq(post.id, r.data.postId), await demoFilter(post.isDemo)))
+      .limit(1);
     if (!p) return fail("notFound");
     const [c] = await db.insert(comment).values({ postId: p.id, authorId: viewer.profileId, body: r.data.text }).returning();
     return ok({ id: c!.id, authorId: c!.authorId, text: c!.body, createdAt: c!.createdAt.toISOString() });
@@ -131,6 +140,10 @@ export async function openConversation(profileId: string): Promise<ActionResult<
     if (!other.success || other.data === viewer.profileId) return fail("invalid");
     await acceptDueDemoRequests(viewer.profileId);
     if (!(await areConnected(viewer.profileId, other.data))) return fail("forbidden");
+    if (!(await showDemoData())) {
+      const [o] = await db.select({ isDemo: studentProfile.isDemo }).from(studentProfile).where(eq(studentProfile.id, other.data)).limit(1);
+      if (o?.isDemo) return fail("notFound");
+    }
 
     const [existing] = await db
       .select({ id: conversationParticipant.conversationId })
@@ -167,7 +180,7 @@ export async function sendMessage(conversationId: string, text: string): Promise
     if (!r.success) return fail("invalid");
 
     const [other] = await db
-      .select({ id: studentProfile.id, userId: studentProfile.userId })
+      .select({ id: studentProfile.id, isDemo: studentProfile.isDemo })
       .from(conversationParticipant)
       .innerJoin(studentProfile, eq(studentProfile.id, conversationParticipant.profileId))
       .where(
@@ -179,6 +192,7 @@ export async function sendMessage(conversationId: string, text: string): Promise
       )
       .limit(1);
     if (!other) return fail("notFound");
+    if (other.isDemo && !(await showDemoData())) return fail("notFound"); // demo data hidden
     if (!(await areConnected(viewer.profileId, other.id))) return fail("forbidden");
 
     const now = new Date();
@@ -195,7 +209,7 @@ export async function sendMessage(conversationId: string, text: string): Promise
     // Demo students "type" and reply. The reply is stored with a future timestamp and
     // becomes visible to polling once that moment passes. One queued reply at a time.
     let replyAt: Date | null = null;
-    if (other.userId === null) {
+    if (other.isDemo) {
       const [queued] = await db
         .select({ at: message.createdAt })
         .from(message)

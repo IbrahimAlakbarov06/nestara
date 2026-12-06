@@ -1,7 +1,8 @@
 import "server-only";
 import { cache } from "react";
-import { and, eq, inArray, isNull, lt, ne, or, sql } from "drizzle-orm";
+import { and, eq, inArray, lt, ne, or, sql } from "drizzle-orm";
 import { db } from "@/lib/db";
+import { demoFilter } from "@/lib/demo";
 import { connection, conversationParticipant, message, studentProfile } from "@/lib/db/schema";
 import { completeness } from "@/lib/completeness";
 import { getSession, OnboardingRequiredError, UnauthorizedError } from "@/lib/session";
@@ -82,7 +83,7 @@ export async function acceptDueDemoRequests(profileId: string) {
         eq(connection.requesterId, profileId),
         eq(connection.status, "pending"),
         lt(connection.createdAt, sql`now() - make_interval(secs => ${DEMO_ACCEPT_AFTER_SECONDS})`),
-        inArray(connection.addresseeId, db.select({ id: studentProfile.id }).from(studentProfile).where(isNull(studentProfile.userId)))
+        inArray(connection.addresseeId, db.select({ id: studentProfile.id }).from(studentProfile).where(eq(studentProfile.isDemo, true)))
       )
     )
     .returning({ addresseeId: connection.addresseeId });
@@ -114,7 +115,15 @@ export async function getUnreadCount(profileId: string): Promise<number> {
       conversationParticipant,
       and(eq(conversationParticipant.conversationId, message.conversationId), eq(conversationParticipant.profileId, profileId))
     )
-    .where(and(ne(message.senderId, profileId), sql`${message.createdAt} > ${conversationParticipant.lastReadAt}`, sql`${message.createdAt} <= now()`));
+    .innerJoin(studentProfile, eq(studentProfile.id, message.senderId))
+    .where(
+      and(
+        ne(message.senderId, profileId),
+        sql`${message.createdAt} > ${conversationParticipant.lastReadAt}`,
+        sql`${message.createdAt} <= now()`,
+        await demoFilter(studentProfile.isDemo)
+      )
+    );
   return r?.n ?? 0;
 }
 

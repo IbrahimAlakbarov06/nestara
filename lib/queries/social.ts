@@ -1,6 +1,7 @@
 import "server-only";
 import { and, asc, desc, eq, inArray, lte, ne, sql } from "drizzle-orm";
 import { db } from "@/lib/db";
+import { demoFilter, showDemoData } from "@/lib/demo";
 import {
   comment,
   conversation,
@@ -23,15 +24,25 @@ export async function listPosts(viewerProfileId: string | null): Promise<{ posts
     ? sql<boolean>`exists(select 1 from ${postLike} where ${postLike.postId} = ${post.id} and ${postLike.profileId} = ${viewerProfileId})`
     : sql<boolean>`false`;
 
+  const showDemo = await showDemoData();
+  // Real members' posts first, then demo posts (if shown); newest first within each.
   const rows = await db
     .select({ p: post, likes: likeCount, liked: likedByMe })
     .from(post)
-    .orderBy(desc(post.createdAt))
+    .where(showDemo ? undefined : eq(post.isDemo, false))
+    .orderBy(asc(post.isDemo), desc(post.createdAt))
     .limit(POST_LIMIT);
 
   const ids = rows.map((r) => r.p.id);
   const comments = ids.length
-    ? await db.select().from(comment).where(inArray(comment.postId, ids)).orderBy(asc(comment.createdAt))
+    ? (
+        await db
+          .select({ c: comment })
+          .from(comment)
+          .innerJoin(studentProfile, eq(studentProfile.id, comment.authorId))
+          .where(and(inArray(comment.postId, ids), showDemo ? undefined : eq(studentProfile.isDemo, false)))
+          .orderBy(asc(comment.createdAt))
+      ).map((r) => r.c)
     : [];
 
   const byPost = new Map<string, Comment[]>();
@@ -79,7 +90,13 @@ export async function listConversations(profileId: string): Promise<{ conversati
       .select({ conversationId: conversationParticipant.conversationId, profile: studentProfile })
       .from(conversationParticipant)
       .innerJoin(studentProfile, eq(studentProfile.id, conversationParticipant.profileId))
-      .where(and(inArray(conversationParticipant.conversationId, convIds), ne(conversationParticipant.profileId, profileId))),
+      .where(
+        and(
+          inArray(conversationParticipant.conversationId, convIds),
+          ne(conversationParticipant.profileId, profileId),
+          await demoFilter(studentProfile.isDemo) // chats with demo students disappear when demo data is hidden
+        )
+      ),
     db
       .select()
       .from(message)

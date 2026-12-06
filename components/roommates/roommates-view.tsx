@@ -124,8 +124,11 @@ export function RoommatesView() {
         (!f.sleep || r.sleep === f.sleep)
       );
     }).map((s) => ({ s, score: compatibility(s, f, me) }));
-    return list.sort((a, b) =>
-      sort === "match" ? b.score - a.score : sort === "budget" ? a.s.roommate!.budget - b.s.roommate!.budget : a.s.arrival.localeCompare(b.s.arrival)
+    // Real students always come before demo students; the chosen sort applies within each.
+    return list.sort(
+      (a, b) =>
+        Number(!!a.s.isDemo) - Number(!!b.s.isDemo) ||
+        (sort === "match" ? b.score - a.score : sort === "budget" ? a.s.roommate!.budget - b.s.roommate!.budget : a.s.arrival.localeCompare(b.s.arrival))
     );
   }, [f, sort, POOL, viewer]);
 

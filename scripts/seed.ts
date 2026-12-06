@@ -65,6 +65,7 @@ async function main() {
           bio: s.bio,
           languages: s.languages,
           verified: !!s.verified,
+          isDemo: true,
           budget: s.roommate?.budget ?? null,
           accommodation: s.roommate?.accommodation ?? null,
           lifestyle: s.roommate?.lifestyle ?? [],
@@ -102,6 +103,7 @@ async function main() {
         country: countryOfCity(g.city),
         baseMembers: 0,
         capacity: g.capacity,
+        isDemo: true,
         description: g.description,
         hostId: g.hostId,
         createdAt: new Date(base + i * 60_000),
@@ -151,6 +153,7 @@ async function main() {
         title: p.title,
         body: p.body,
         baseLikes: p.likes,
+        isDemo: true,
         createdAt: ago(p.time),
       }))
     )

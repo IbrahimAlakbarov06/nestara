@@ -3,6 +3,7 @@
 import { and, eq, isNotNull, or } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/lib/db";
+import { demoFilter } from "@/lib/demo";
 import { connection, studentProfile } from "@/lib/db/schema";
 import { getConnectionMap, requireMember } from "@/lib/queries/viewer";
 import type { ConnectionState } from "@/lib/types";
@@ -18,9 +19,9 @@ export async function sendConnectionRequest(profileId: string): Promise<ActionRe
     if (!target.success || target.data === viewer.profileId) return fail("invalid");
 
     const [other] = await db
-      .select({ id: studentProfile.id, userId: studentProfile.userId })
+      .select({ id: studentProfile.id, isDemo: studentProfile.isDemo })
       .from(studentProfile)
-      .where(and(eq(studentProfile.id, target.data), isNotNull(studentProfile.basicsCompletedAt)))
+      .where(and(eq(studentProfile.id, target.data), isNotNull(studentProfile.basicsCompletedAt), await demoFilter(studentProfile.isDemo)))
       .limit(1);
     if (!other) return fail("notFound");
 
@@ -32,11 +33,11 @@ export async function sendConnectionRequest(profileId: string): Promise<ActionRe
     const [existing] = await db.select().from(connection).where(pair).limit(1);
 
     if (existing) {
-      if (existing.status === "accepted") return ok({ state: "connected", demo: other.userId === null });
+      if (existing.status === "accepted") return ok({ state: "connected", demo: other.isDemo });
       // They already asked me → connecting means accepting.
       if (existing.requesterId === other.id && existing.status === "pending") {
         await db.update(connection).set({ status: "accepted", respondedAt: new Date() }).where(eq(connection.id, existing.id));
-        return ok({ state: "connected", demo: other.userId === null });
+        return ok({ state: "connected", demo: other.isDemo });
       }
       // I declined them earlier → flip it into a fresh request from me.
       if (existing.requesterId === other.id && existing.status === "declined") {
@@ -45,11 +46,11 @@ export async function sendConnectionRequest(profileId: string): Promise<ActionRe
           .set({ requesterId: me, addresseeId: other.id, status: "pending", createdAt: new Date(), respondedAt: null })
           .where(eq(connection.id, existing.id));
       }
-      return ok({ state: "pending", demo: other.userId === null });
+      return ok({ state: "pending", demo: other.isDemo });
     }
 
     await db.insert(connection).values({ requesterId: me, addresseeId: other.id }).onConflictDoNothing();
-    return ok({ state: "pending", demo: other.userId === null });
+    return ok({ state: "pending", demo: other.isDemo });
   });
 }
 

@@ -1,6 +1,7 @@
 import "server-only";
 import { and, asc, desc, eq, gt, inArray, or, sql, type SQL } from "drizzle-orm";
 import { db } from "@/lib/db";
+import { demoFilter, showDemoData } from "@/lib/demo";
 import { conversation, groupMembership, message, studentProfile, studyGroup, studySession } from "@/lib/db/schema";
 import type { GroupChatMessage, GroupDetail, GroupMember, GroupSession, MembershipStatus, MemberRole, StudyGroup } from "@/lib/types";
 import type { GroupFilters, GroupInput } from "@/lib/validation/study";
@@ -17,7 +18,6 @@ const nextSession = sql<{ startsAt: string; topic: string } | null>`(
   where s.group_id = ${studyGroup.id} and s.starts_at + make_interval(mins => s.duration_minutes) > now()
   order by s.starts_at asc limit 1
 )`;
-const hostIsDemo = sql<boolean>`(select ${studentProfile.userId} is null from ${studentProfile} where ${studentProfile.id} = ${studyGroup.hostId})`;
 
 function viewerColumns(viewerProfileId: string | null) {
   if (!viewerProfileId) return { vStatus: sql<string | null>`null`, vRole: sql<string | null>`null` };
@@ -54,7 +54,7 @@ const selectGroup = (viewerProfileId: string | null) => ({
   g: studyGroup,
   members: memberCount,
   next: nextSession,
-  demo: hostIsDemo,
+  demo: studyGroup.isDemo,
   ...viewerColumns(viewerProfileId),
 });
 
@@ -76,6 +76,8 @@ function filterWhere(f: Partial<GroupFilters>): SQL[] {
  */
 export async function listGroups(opts: { filters: Partial<GroupFilters>; viewerProfileId: string | null; mine?: boolean }): Promise<StudyGroup[]> {
   const where = filterWhere(opts.filters);
+  const hideDemo = await demoFilter(studyGroup.isDemo);
+  if (hideDemo) where.push(hideDemo);
   if (opts.mine) {
     if (!opts.viewerProfileId) return [];
     where.push(
@@ -86,7 +88,7 @@ export async function listGroups(opts: { filters: Partial<GroupFilters>; viewerP
     .select(selectGroup(opts.viewerProfileId))
     .from(studyGroup)
     .where(where.length ? and(...where) : undefined)
-    .orderBy(sql`${hostIsDemo} nulls last`, desc(studyGroup.createdAt))
+    .orderBy(asc(studyGroup.isDemo), desc(studyGroup.createdAt))
     .limit(120);
   return rows.map(toGroup);
 }
@@ -94,11 +96,11 @@ export async function listGroups(opts: { filters: Partial<GroupFilters>; viewerP
 /** Values that actually occur, for the Target and City filters. */
 export async function groupFilterValues(): Promise<{ targets: { exam: string; target: string }[]; cities: { city: string; country: string }[] }> {
   const [targets, cities] = await Promise.all([
-    db.selectDistinct({ exam: studyGroup.exam, target: studyGroup.target }).from(studyGroup),
+    db.selectDistinct({ exam: studyGroup.exam, target: studyGroup.target }).from(studyGroup).where(await demoFilter(studyGroup.isDemo)),
     db
       .selectDistinct({ city: studyGroup.city, country: studyGroup.country })
       .from(studyGroup)
-      .where(sql`${studyGroup.city} is not null`),
+      .where(and(sql`${studyGroup.city} is not null`, await demoFilter(studyGroup.isDemo))),
   ]);
   return { targets, cities: cities.map((c) => ({ city: c.city!, country: c.country ?? "" })) };
 }
@@ -125,8 +127,9 @@ export async function getGroupChat(groupId: string, after?: Date): Promise<Group
 /** The group page. Meeting link, session links and chat are for active members; requests for the owner; a private group's member list for members. */
 export async function getGroupDetail(id: string, viewerProfileId: string | null): Promise<GroupDetail | null> {
   const [row] = await db.select(selectGroup(viewerProfileId)).from(studyGroup).where(eq(studyGroup.id, id)).limit(1);
-  if (!row) return null;
+  if (!row || (row.g.isDemo && !(await showDemoData()))) return null;
   const group = toGroup(row);
+  const hideDemoPeople = !(await showDemoData());
   const isMember = group.viewer.status === "active";
   const isOwner = group.viewer.role === "owner" && isMember;
 
@@ -135,7 +138,13 @@ export async function getGroupDetail(id: string, viewerProfileId: string | null)
       .select({ m: groupMembership, p: studentProfile })
       .from(groupMembership)
       .innerJoin(studentProfile, eq(studentProfile.id, groupMembership.profileId))
-      .where(and(eq(groupMembership.groupId, id), isOwner ? undefined : eq(groupMembership.status, "active")))
+      .where(
+        and(
+          eq(groupMembership.groupId, id),
+          isOwner ? undefined : eq(groupMembership.status, "active"),
+          hideDemoPeople ? eq(studentProfile.isDemo, false) : undefined
+        )
+      )
       .orderBy(sql`${groupMembership.role} = 'owner' desc`, asc(groupMembership.createdAt)),
     db
       .select()
@@ -169,7 +178,7 @@ export async function getGroupDetail(id: string, viewerProfileId: string | null)
 
 /** Group counts for the homepage and profiles. */
 export async function countGroups(): Promise<number> {
-  const [r] = await db.select({ n: sql<number>`count(*)::int` }).from(studyGroup);
+  const [r] = await db.select({ n: sql<number>`count(*)::int` }).from(studyGroup).where(await demoFilter(studyGroup.isDemo));
   return r?.n ?? 0;
 }
 
@@ -188,7 +197,8 @@ export async function listProfileGroups(profileId: string, viewerProfileId: stri
             .from(groupMembership)
             .where(and(eq(groupMembership.profileId, profileId), eq(groupMembership.status, "active")))
         ),
-        own ? undefined : eq(studyGroup.visibility, "public")
+        own ? undefined : eq(studyGroup.visibility, "public"),
+        await demoFilter(studyGroup.isDemo)
       )
     )
     .orderBy(desc(studyGroup.createdAt))

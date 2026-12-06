@@ -73,7 +73,11 @@ export function CommunityView({ initialPosts }: { initialPosts: Post[] }) {
 
   const filtered = posts.filter((p) => (group === "all" || p.group === group) && (topic === "all" || p.topic === topic));
   const upcoming = useMemo(
-    () => students.filter((s) => s.arrival).sort((a, b) => a.arrival.localeCompare(b.arrival)).slice(0, 5),
+    () =>
+      students
+        .filter((s) => s.arrival)
+        .sort((a, b) => Number(!!a.isDemo) - Number(!!b.isDemo) || a.arrival.localeCompare(b.arrival))
+        .slice(0, 5),
     [students]
   );
   const topicLabel = (id: Topic) => TOPICS.find((x) => x.id === id)!.label;

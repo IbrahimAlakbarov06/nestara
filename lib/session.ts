@@ -28,3 +28,11 @@ export async function requireUser(opts: { next?: string; throw?: boolean } = {})
   }
   return session;
 }
+
+/** Thrown by Server Actions when the viewer hasn't saved the required basics yet (→ /onboarding). */
+export class OnboardingRequiredError extends Error {
+  constructor() {
+    super("ONBOARDING_REQUIRED");
+    this.name = "OnboardingRequiredError";
+  }
+}

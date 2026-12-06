@@ -12,6 +12,7 @@
     "db:migrate": "drizzle-kit migrate",
     "db:seed": "tsx --env-file=.env.local scripts/seed.ts",
     "db:studio": "drizzle-kit studio",
+    "test:e2e": "playwright test",
     "auth:generate": "npx auth@1.7.29 generate --config lib/auth.ts --output lib/db/auth-schema.ts"
   },
   "dependencies": {
@@ -43,6 +44,7 @@
     "zustand": "^5.1.0"
   },
   "devDependencies": {
+    "@playwright/test": "^1.65.2",
     "@tailwindcss/postcss": "^4.3.5",
     "@types/node": "^26.6.6",
     "@types/react": "^19.3.0",

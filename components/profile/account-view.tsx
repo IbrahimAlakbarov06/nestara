@@ -21,6 +21,7 @@ import type { IncomingRequest } from "@/lib/queries/requests";
 import { useNestara, useViewer } from "@/lib/store";
 import { newPasswordSchema, type AuthErrorCode } from "@/lib/validation/auth";
 import { clearErrors, profileErrors, profileSchema, type ProfileErrors, type ProfileInput } from "@/lib/validation/profile";
+import { CompletenessMeter } from "./completeness-meter";
 import { BasicsSection, DestinationSection, InterestsSection, RoommateSection, StudySection } from "./profile-fields";
 
 function Card({ id, title, icon: Icon, children, delay = 0 }: { id?: string; title: string; icon: typeof Save; children: React.ReactNode; delay?: number }) {
@@ -59,7 +60,7 @@ export function AccountView({ initial, requests: initialRequests }: { initial: P
               <p className="truncate text-xs text-muted-2">{t.account.signedInAs} {viewer.email}</p>
             </div>
           </div>
-          {viewer.onboarded && (
+          {viewer.basics && (
             <Button asChild variant="secondary" size="sm">
               <Link href={`/profile/${viewer.profileId}`}>
                 <ExternalLink /> {t.account.viewProfile}
@@ -77,6 +78,9 @@ export function AccountView({ initial, requests: initialRequests }: { initial: P
           <ProfileCard initial={initial} />
         </div>
         <div className="space-y-6 lg:sticky lg:top-[96px] lg:self-start">
+          <div className="card rounded-[28px] p-5 md:p-6">
+            <CompletenessMeter percent={viewer.completeness} missing={viewer.missing} basics={viewer.basics} />
+          </div>
           <RequestsCard initial={initialRequests} />
           <PasswordCard />
           <DangerCard />
@@ -116,18 +120,18 @@ function ProfileCard({ initial }: { initial: ProfileInput }) {
   };
 
   const sections = [
-    { title: t.onboarding.steps.basics, C: BasicsSection },
-    { title: t.onboarding.steps.destination, C: DestinationSection },
-    { title: t.onboarding.steps.interests, C: InterestsSection },
-    { title: t.onboarding.steps.roommate, C: RoommateSection },
-    { title: t.onboarding.steps.study, C: StudySection },
+    { id: "basics", title: t.onboarding.steps.basics, C: BasicsSection },
+    { id: "destination", title: t.onboarding.steps.destination, C: DestinationSection },
+    { id: "interests", title: t.onboarding.steps.interests, C: InterestsSection },
+    { id: "roommate", title: t.onboarding.steps.roommate, C: RoommateSection },
+    { id: "study", title: t.onboarding.steps.study, C: StudySection },
   ];
 
   return (
     <Card title={t.account.profile} icon={Save}>
       <form onSubmit={save} className="space-y-8">
-        {sections.map(({ title, C }) => (
-          <fieldset key={title} className="space-y-4 border-t border-white/[0.06] pt-6 first:border-0 first:pt-0">
+        {sections.map(({ id, title, C }) => (
+          <fieldset key={id} id={id} className="scroll-mt-28 space-y-4 border-t border-white/[0.06] pt-6 first:border-0 first:pt-0">
             <legend className="eyebrow mb-4">✦ {title}</legend>
             <C value={value} set={set} errors={errors} />
           </fieldset>

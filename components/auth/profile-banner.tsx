@@ -28,7 +28,7 @@ export function ProfileBanner() {
     }
   }, []);
 
-  const show = !!viewer && !viewer.onboarded && !dismissed && !HIDDEN_ON.some((p) => pathname.startsWith(p));
+  const show = !!viewer && !viewer.basics && !dismissed && !HIDDEN_ON.some((p) => pathname.startsWith(p));
 
   return (
     <AnimatePresence>

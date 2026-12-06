@@ -1,5 +1,5 @@
 import "server-only";
-import { and, asc, desc, eq, isNotNull, isNull, or, sql } from "drizzle-orm";
+import { asc, desc, eq, isNotNull, sql } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { studentProfile } from "@/lib/db/schema";
 import type { Student } from "@/lib/types";
@@ -35,8 +35,12 @@ export function toStudent(r: ProfileRow): Student {
   };
 }
 
-/** Profiles that are listed publicly: seeded students + real users who finished onboarding. */
-const listed = or(isNull(studentProfile.userId), and(isNotNull(studentProfile.onboardedAt), isNotNull(studentProfile.destCity)));
+/**
+ * Profiles that are listed publicly: everyone whose required basics are saved
+ * (demo students always are). Optional extras never affect visibility in Explore;
+ * Roommates / Study Buddy additionally need roommate preferences / study goals.
+ */
+const listed = isNotNull(studentProfile.basicsCompletedAt);
 
 /** Everyone browsable in Explore / Roommates / Study Buddy. Real users first (newest), then seeded students. */
 export async function listStudents(): Promise<Student[]> {
@@ -44,15 +48,14 @@ export async function listStudents(): Promise<Student[]> {
     .select()
     .from(studentProfile)
     .where(listed)
-    .orderBy(sql`${studentProfile.userId} is null`, desc(studentProfile.onboardedAt), asc(studentProfile.createdAt));
+    .orderBy(sql`${studentProfile.userId} is null`, desc(studentProfile.basicsCompletedAt), asc(studentProfile.createdAt));
   return rows.map(toStudent);
 }
 
-/** A public profile page. A user who hasn't onboarded is only visible to themselves. */
+/** A public profile page. A user without the basics is only visible to themselves. */
 export async function getStudent(id: string, viewerProfileId?: string | null): Promise<Student | null> {
   const [row] = await db.select().from(studentProfile).where(eq(studentProfile.id, id)).limit(1);
   if (!row) return null;
-  const isListed = row.userId === null || (row.onboardedAt !== null && row.destCity !== null);
-  if (!isListed && row.id !== viewerProfileId) return null;
+  if (row.basicsCompletedAt === null && row.id !== viewerProfileId) return null;
   return toStudent(row);
 }

@@ -1,0 +1,27 @@
+import { execSync } from "node:child_process";
+import { Pool } from "@neondatabase/serverless";
+import { testDatabaseUrl } from "./env";
+
+/**
+ * Rebuild the e2e database from scratch on every run: empty schema → all migrations → demo seed.
+ * This exercises the real migrations and keeps runs independent of each other.
+ * testDatabaseUrl() has already refused production before anything here runs.
+ */
+export default async function globalSetup() {
+  const url = testDatabaseUrl();
+  const host = new URL(url).hostname.split(".")[0];
+  console.log(`[e2e] database: ${host} (reset → migrate → seed)`);
+
+  const pool = new Pool({ connectionString: url });
+  try {
+    await pool.query(`drop schema if exists drizzle cascade`);
+    await pool.query(`drop schema if exists public cascade`);
+    await pool.query(`create schema public`);
+  } finally {
+    await pool.end();
+  }
+
+  const env = { ...process.env, DATABASE_URL: url, DATABASE_URL_UNPOOLED: url };
+  execSync("npx drizzle-kit migrate", { env, stdio: "pipe" });
+  execSync("npx tsx --env-file=.env.local scripts/seed.ts", { env, stdio: "pipe" });
+}

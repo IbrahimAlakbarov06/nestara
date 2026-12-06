@@ -36,7 +36,7 @@ function useAuthor() {
   return (id: string) => {
     const s = lookup(id);
     if (s) return { name: s.name, photo: s.photo ?? null, listed: true };
-    if (viewer && id === viewer.profileId) return { name: viewer.name, photo: viewer.photo, listed: viewer.onboarded };
+    if (viewer && id === viewer.profileId) return { name: viewer.name, photo: viewer.photo, listed: viewer.basics };
     return null;
   };
 }

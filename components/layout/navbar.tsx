@@ -7,6 +7,7 @@ import { motion, AnimatePresence } from "motion/react";
 import * as Menu from "@radix-ui/react-dropdown-menu";
 import { ArrowUpRight, LogOut, Menu as MenuIcon, MessageCircle, Settings, User, UserPlus } from "lucide-react";
 import { toast } from "sonner";
+import { CompletenessMeter } from "@/components/profile/completeness-meter";
 import { Logo } from "@/components/shared/logo";
 import { Avatar } from "@/components/shared/smart-image";
 import { Button } from "@/components/ui/button";
@@ -146,10 +147,11 @@ function UserMenu({ incoming }: { incoming: number }) {
   const { t } = useI18n();
   const viewer = useViewer()!;
   const logout = useLogout();
+  const [open, setOpen] = useState(false);
   const item =
     "flex cursor-pointer select-none items-center gap-2.5 rounded-xl px-3 py-2.5 text-sm text-muted outline-none transition-colors data-[highlighted]:bg-white/[0.07] data-[highlighted]:text-foreground";
   return (
-    <Menu.Root modal={false}>
+    <Menu.Root modal={false} open={open} onOpenChange={setOpen}>
       <Menu.Trigger asChild>
         <button className="relative rounded-full outline-none ring-lavender/40 transition focus-visible:ring-4 cursor-pointer" aria-label={t.nav.account}>
           <Avatar id={viewer.photo} name={viewer.name} className="size-10" />
@@ -166,10 +168,13 @@ function UserMenu({ incoming }: { incoming: number }) {
           <div className="px-3 pb-2.5 pt-2">
             <p className="truncate font-semibold">{viewer.name}</p>
             <p className="truncate text-xs text-muted-2">{viewer.email}</p>
+            {viewer.completeness < 100 && (
+              <CompletenessMeter percent={viewer.completeness} missing={viewer.missing} basics={viewer.basics} className="mt-3" compact onNavigate={() => setOpen(false)} />
+            )}
           </div>
           <Menu.Separator className="mx-1.5 my-1 h-px bg-white/[0.07]" />
           <Menu.Item asChild className={item}>
-            <Link href={viewer.onboarded ? `/profile/${viewer.profileId}` : "/onboarding"}>
+            <Link href={viewer.basics ? `/profile/${viewer.profileId}` : "/onboarding"}>
               <User className="size-4" /> {t.nav.myProfile}
             </Link>
           </Menu.Item>
@@ -238,7 +243,7 @@ function MobileMenu({
     ? [
         ...links,
         { href: "/messages", label: t.nav.messages },
-        { href: viewer.onboarded ? `/profile/${viewer.profileId}` : "/onboarding", label: t.nav.myProfile },
+        { href: viewer.basics ? `/profile/${viewer.profileId}` : "/onboarding", label: t.nav.myProfile },
         { href: "/account", label: incoming ? `${t.nav.account} · ${incoming}` : t.nav.account },
       ]
     : links;
@@ -260,6 +265,13 @@ function MobileMenu({
               <p className="truncate text-xs text-muted-2">{viewer.email}</p>
             </div>
           </div>
+        )}
+        {viewer && viewer.completeness < 100 && (
+          <SheetClose asChild>
+            <div className="mt-3 rounded-2xl bg-white/[0.03] px-3 py-2.5">
+              <CompletenessMeter percent={viewer.completeness} missing={viewer.missing} basics={viewer.basics} compact />
+            </div>
+          </SheetClose>
         )}
         <ul data-lenis-prevent className={cn("min-h-0 flex-1 space-y-1 overflow-y-auto", viewer ? "mt-4" : "mt-10")}>
           {all.map((l, i) => (

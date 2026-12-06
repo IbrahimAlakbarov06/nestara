@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
@@ -10,10 +9,11 @@ import { Button } from "@/components/ui/button";
 import { EASE } from "@/components/shared/reveal";
 import { tight } from "@/components/shared/tight";
 import { useServerAction } from "@/components/auth/use-action";
-import { saveProfile } from "@/lib/actions/profile";
+import { saveOnboardingStep } from "@/lib/actions/profile";
 import { fmt, useI18n } from "@/lib/i18n";
+import type { OnboardingStep } from "@/lib/types";
 import { safeNext } from "@/lib/validation/auth";
-import { PROFILE_STEPS, clearErrors, profileErrors, profileSchema, type ProfileErrors, type ProfileInput } from "@/lib/validation/profile";
+import { ONBOARDING_STEPS, STEP_SCHEMAS, clearErrors, profileErrors, type ProfileErrors, type ProfileInput } from "@/lib/validation/profile";
 import { BasicsSection, DestinationSection, InterestsSection, RoommateSection, StudySection } from "./profile-fields";
 
 const SECTIONS = {
@@ -24,29 +24,28 @@ const SECTIONS = {
   study: StudySection,
 } as const;
 
-export function OnboardingView({ initial, next }: { initial: ProfileInput; next?: string }) {
+/** Where to open the wizard: the saved resume point, or the first optional step once everything was seen. */
+function startIndex(step: OnboardingStep) {
+  const i = ONBOARDING_STEPS.findIndex((s) => s.key === step);
+  return i >= 0 ? i : ONBOARDING_STEPS.findIndex((s) => !s.required);
+}
+
+export function OnboardingView({ initial, next }: { initial: ProfileInput & { step: OnboardingStep }; next?: string }) {
   const { t } = useI18n();
   const router = useRouter();
   const call = useServerAction();
-  const [value, setValue] = useState(initial);
+  const { step: savedStep, ...initialValue } = initial;
+  const [value, setValue] = useState<ProfileInput>(initialValue);
   const [errors, setErrors] = useState<ProfileErrors>({});
-  const [step, setStep] = useState(0);
+  const [step, setStep] = useState(() => startIndex(savedStep));
   const [dir, setDir] = useState(1);
-  const [saving, setSaving] = useState(false);
+  const [saving, setSaving] = useState<"save" | "skip" | null>(null);
 
-  const total = PROFILE_STEPS.length;
-  const current = PROFILE_STEPS[step]!;
+  const total = ONBOARDING_STEPS.length;
+  const current = ONBOARDING_STEPS[step]!;
   const Section = SECTIONS[current.key];
   const isLast = step === total - 1;
   const done = safeNext(next, "/explore");
-
-  /** Errors for the fields on this step only. */
-  const stepErrors = () => {
-    const r = profileSchema.safeParse(value);
-    if (r.success) return {};
-    const all = profileErrors(r.error.issues);
-    return Object.fromEntries(Object.entries(all).filter(([k]) => (current.fields as readonly string[]).includes(k.split(".")[0]!)));
-  };
 
   const go = (d: number) => {
     setDir(d);
@@ -54,31 +53,34 @@ export function OnboardingView({ initial, next }: { initial: ProfileInput; next?
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
-  const onNext = async () => {
-    const e = stepErrors();
-    setErrors(e);
-    if (Object.keys(e).length) return;
-    if (!isLast) return go(1);
-
-    const r = profileSchema.safeParse(value);
-    if (!r.success) {
-      // Jump back to the first step with a problem.
-      const all = profileErrors(r.error.issues);
-      setErrors(all);
-      const bad = PROFILE_STEPS.findIndex((s) => Object.keys(all).some((k) => (s.fields as readonly string[]).includes(k.split(".")[0]!)));
-      if (bad >= 0) {
-        setDir(-1);
-        setStep(bad);
-      }
-      return;
-    }
-    setSaving(true);
-    const res = await call(saveProfile(value));
-    setSaving(false);
-    if (!res) return;
+  const finish = (profileId: string) => {
     toast.success(t.onboarding.saved);
-    router.replace(next ? done : `/profile/${res.id}`);
+    router.replace(next ? done : `/profile/${profileId}`);
     router.refresh();
+  };
+
+  /** Save this step (or skip it) on the server, then move on. */
+  const submit = async (skip: boolean) => {
+    let data: Partial<ProfileInput> | null = null;
+    if (!skip) {
+      const r = STEP_SCHEMAS[current.key].safeParse(value);
+      if (!r.success) {
+        setErrors(profileErrors(r.error.issues));
+        return;
+      }
+      setErrors({});
+      data = Object.fromEntries(current.fields.map((f) => [f, value[f]])) as Partial<ProfileInput>;
+    }
+    setSaving(skip ? "skip" : "save");
+    const res = await call(saveOnboardingStep(current.key, data));
+    setSaving(null);
+    if (!res) return;
+    if (current.key === "destination" && res.basics) {
+      toast.success(t.onboarding.basicsDone, { description: t.onboarding.basicsDoneDesc });
+      router.refresh(); // the viewer is listed now: refresh the chrome (banner, meter)
+    }
+    if (isLast) return finish(res.id);
+    go(1);
   };
 
   return (
@@ -105,16 +107,22 @@ export function OnboardingView({ initial, next }: { initial: ProfileInput; next?
         <div className="mt-8">
           <div className="flex items-center justify-between text-[12px]">
             <span className="font-mono uppercase tracking-[0.18em] text-muted-2">{fmt(t.onboarding.step, { n: step + 1, total })}</span>
-            <span className="font-semibold text-lavender">{t.onboarding.steps[current.key]}</span>
+            <span className="flex items-center gap-2 font-semibold text-lavender">
+              {t.onboarding.steps[current.key]}
+              <span className={`rounded-full px-2 py-0.5 font-mono text-[10px] uppercase tracking-[0.14em] ${current.required ? "bg-orchid/15 text-orchid" : "bg-white/[0.06] text-muted-2"}`}>
+                {current.required ? t.onboarding.required : t.onboarding.optional}
+              </span>
+            </span>
           </div>
           <div className="mt-2.5 h-1.5 overflow-hidden rounded-full bg-white/[0.07]" role="progressbar" aria-valuemin={1} aria-valuemax={total} aria-valuenow={step + 1}>
             <motion.div className="h-full rounded-full bg-gradient-to-r from-indigo via-violet to-orchid" initial={false} animate={{ width: `${((step + 1) / total) * 100}%` }} transition={{ duration: 0.6, ease: EASE }} />
           </div>
           <ol className="mt-3 hidden gap-2 sm:flex">
-            {PROFILE_STEPS.map((s, i) => (
+            {ONBOARDING_STEPS.map((s, i) => (
               <li key={s.key} className={`flex-1 truncate text-[11px] ${i <= step ? "text-foreground/80" : "text-muted-2"}`}>
                 {i < step && <Check className="mr-1 inline size-3 text-mint" />}
                 {t.onboarding.steps[s.key]}
+                {s.required && <span className="ml-1 text-orchid">*</span>}
               </li>
             ))}
           </ol>
@@ -123,7 +131,7 @@ export function OnboardingView({ initial, next }: { initial: ProfileInput; next?
         <form
           onSubmit={(e) => {
             e.preventDefault();
-            onNext();
+            submit(false);
           }}
           className="glass glass-strong mt-6 overflow-hidden rounded-[28px] p-5 md:p-7"
         >
@@ -140,24 +148,21 @@ export function OnboardingView({ initial, next }: { initial: ProfileInput; next?
             </motion.div>
           </AnimatePresence>
 
-          <div className="mt-8 flex items-center gap-2 border-t border-white/[0.07] pt-5">
-            {step > 0 ? (
-              <Button type="button" variant="ghost" onClick={() => go(-1)}>
+          {current.required && <p className="mt-6 text-[12.5px] text-muted-2">{t.onboarding.requiredHint}</p>}
+          <div className="mt-6 flex items-center gap-2 border-t border-white/[0.07] pt-5">
+            {step > 0 && (
+              <Button type="button" variant="ghost" onClick={() => go(-1)} disabled={!!saving}>
                 <ArrowLeft /> {t.onboarding.back}
-              </Button>
-            ) : (
-              <Button asChild type="button" variant="ghost">
-                <Link href={done}>{t.onboarding.skip}</Link>
               </Button>
             )}
             <div className="ml-auto flex items-center gap-2">
-              {step > 0 && (
-                <Button asChild type="button" variant="ghost" className="hidden sm:inline-flex">
-                  <Link href={done}>{t.onboarding.skip}</Link>
+              {!current.required && (
+                <Button type="button" variant="ghost" onClick={() => submit(true)} disabled={!!saving}>
+                  {saving === "skip" && <Loader2 className="animate-spin" />} {t.onboarding.skip}
                 </Button>
               )}
-              <Button type="submit" disabled={saving}>
-                {saving ? <><Loader2 className="animate-spin" /> {t.onboarding.saving}</> : isLast ? <><Check /> {t.onboarding.finish}</> : <>{t.onboarding.next} <ArrowRight /></>}
+              <Button type="submit" disabled={!!saving}>
+                {saving === "save" ? <><Loader2 className="animate-spin" /> {t.onboarding.saving}</> : isLast ? <><Check /> {t.onboarding.finish}</> : <>{t.onboarding.next} <ArrowRight /></>}
               </Button>
             </div>
           </div>

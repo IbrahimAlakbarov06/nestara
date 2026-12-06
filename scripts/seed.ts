@@ -57,6 +57,8 @@ async function main() {
           examSchedule: s.study?.schedule ?? null,
           examMode: s.study?.mode ?? null,
           onboardedAt: new Date(base + i * 60_000),
+          basicsCompletedAt: new Date(base + i * 60_000),
+          onboardingStep: "done" as const,
           createdAt: new Date(base + i * 60_000),
         };
       })

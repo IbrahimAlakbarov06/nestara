@@ -3,7 +3,8 @@ import { cache } from "react";
 import { and, eq, inArray, isNull, lt, ne, or, sql } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { connection, conversationParticipant, message, studentProfile } from "@/lib/db/schema";
-import { getSession, UnauthorizedError } from "@/lib/session";
+import { completeness } from "@/lib/completeness";
+import { getSession, OnboardingRequiredError, UnauthorizedError } from "@/lib/session";
 import type { ConnectionState, Viewer } from "@/lib/types";
 
 /** Seeded (demo) students accept connection requests after this long. */
@@ -17,25 +18,52 @@ export const getViewer = cache(async (): Promise<Viewer | null> => {
   const session = await getSession();
   if (!session) return null;
   const { user } = session;
-  let [p] = await db
-    .select({ id: studentProfile.id, name: studentProfile.name, photo: studentProfile.photo, onboardedAt: studentProfile.onboardedAt })
-    .from(studentProfile)
-    .where(eq(studentProfile.userId, user.id))
-    .limit(1);
+  const cols = {
+    id: studentProfile.id,
+    name: studentProfile.name,
+    photo: studentProfile.photo,
+    basicsCompletedAt: studentProfile.basicsCompletedAt,
+    interests: studentProfile.interests,
+    bio: studentProfile.bio,
+    budget: studentProfile.budget,
+    exam: studentProfile.exam,
+  };
+  let [p] = await db.select(cols).from(studentProfile).where(eq(studentProfile.userId, user.id)).limit(1);
   if (!p) {
     [p] = await db
       .insert(studentProfile)
       .values({ userId: user.id, name: user.name })
       .onConflictDoUpdate({ target: studentProfile.userId, set: { updatedAt: new Date() } })
-      .returning({ id: studentProfile.id, name: studentProfile.name, photo: studentProfile.photo, onboardedAt: studentProfile.onboardedAt });
+      .returning(cols);
   }
-  return { userId: user.id, email: user.email, profileId: p!.id, name: p!.name, photo: p!.photo, onboarded: p!.onboardedAt !== null };
+  const basics = p!.basicsCompletedAt !== null;
+  const c = completeness({ basics, interests: p!.interests, bio: p!.bio, hasRoommate: p!.budget !== null, hasStudy: p!.exam !== null });
+  return {
+    userId: user.id,
+    email: user.email,
+    profileId: p!.id,
+    name: p!.name,
+    photo: p!.photo,
+    basics,
+    completeness: c.percent,
+    missing: c.missing,
+  };
 });
 
 /** For Server Actions: the viewer, or throw (→ the client opens the auth prompt). */
 export async function requireViewer(): Promise<Viewer> {
   const v = await getViewer();
   if (!v) throw new UnauthorizedError();
+  return v;
+}
+
+/**
+ * For every social Server Action: a signed-in viewer who has saved the required basics.
+ * Without them it throws OnboardingRequiredError (→ the client goes to /onboarding).
+ */
+export async function requireMember(): Promise<Viewer> {
+  const v = await requireViewer();
+  if (!v.basics) throw new OnboardingRequiredError();
   return v;
 }
 

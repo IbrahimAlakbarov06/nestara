@@ -1,5 +1,6 @@
 import { z } from "zod";
-import { ACCOMMODATION, CLEANING, EXAM_IDS, LEVELS, LIFESTYLE, MODES, SCHEDULES, SLEEP, SMOKING } from "@/lib/options";
+import { ACCOMMODATION, CLEANING, EXAM_IDS, GENDERS, LEVELS, LIFESTYLE, MODES, SCHEDULES, SLEEP, SMOKING } from "@/lib/options";
+import type { OnboardingStep } from "@/lib/types";
 
 /**
  * Student profile — shared by onboarding, /account and the saveProfile Server Action.
@@ -28,31 +29,68 @@ export const studySchema = z.object({
   mode: z.enum(MODES),
 });
 
-export const profileSchema = z.object({
+/** Step 1 (required): who you are. */
+export const aboutSchema = z.object({
   name: req(60),
-  fromCity: opt(80),
-  fromCountry: opt(80),
+  gender: z.enum(GENDERS, E("required")),
+  fromCity: req(80),
+  fromCountry: req(80),
+});
+
+/** Step 2 (required): where you're going. */
+export const destinationSchema = z.object({
   destCity: req(80),
   destCountry: req(80),
   university: req(120),
   arrival: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, E("arrivalInvalid")),
+});
+
+/** The required basics. A profile is listed once all of these are saved. */
+export const basicsSchema = aboutSchema.extend(destinationSchema.shape);
+
+/** Optional extras. */
+export const interestsSchema = z.object({
   interests: z.array(z.string().trim().min(1).max(30, E("tooLong"))).max(10, E("tooMany")),
   bio: opt(400),
+});
+
+export const profileSchema = basicsSchema.extend({
+  ...interestsSchema.shape,
   roommate: roommateSchema.nullable(),
   study: studySchema.nullable(),
 });
 
-export type ProfileInput = z.input<typeof profileSchema>;
+export type ProfileInput = Omit<z.input<typeof profileSchema>, "gender"> & { gender: z.input<typeof profileSchema>["gender"] | "" };
 export type ProfileData = z.output<typeof profileSchema>;
 
-/** Onboarding steps → which fields each step validates. */
-export const PROFILE_STEPS = [
-  { key: "basics", fields: ["name", "fromCity", "fromCountry"] },
-  { key: "destination", fields: ["destCity", "destCountry", "university", "arrival"] },
-  { key: "interests", fields: ["interests", "bio"] },
-  { key: "roommate", fields: ["roommate"] },
-  { key: "study", fields: ["study"] },
-] as const satisfies readonly { key: string; fields: readonly (keyof ProfileInput)[] }[];
+/**
+ * Onboarding steps, in order. The first two are required (no "Skip"); the rest can be skipped.
+ * `fields` = which form fields the step validates and saves.
+ */
+export const ONBOARDING_STEPS = [
+  { key: "basics", required: true, fields: ["name", "gender", "fromCity", "fromCountry"] },
+  { key: "destination", required: true, fields: ["destCity", "destCountry", "university", "arrival"] },
+  { key: "interests", required: false, fields: ["interests", "bio"] },
+  { key: "roommate", required: false, fields: ["roommate"] },
+  { key: "study", required: false, fields: ["study"] },
+] as const satisfies readonly { key: Exclude<OnboardingStep, "done">; required: boolean; fields: readonly (keyof ProfileInput)[] }[];
+
+export type OnboardingStepKey = (typeof ONBOARDING_STEPS)[number]["key"];
+
+/** Zod schema that validates (and strips to) the fields of one onboarding step. */
+export const STEP_SCHEMAS = {
+  basics: aboutSchema,
+  destination: destinationSchema,
+  interests: interestsSchema,
+  roommate: z.object({ roommate: roommateSchema.nullable() }),
+  study: z.object({ study: studySchema.nullable() }),
+} as const satisfies Record<OnboardingStepKey, z.ZodType>;
+
+/** The step after `key` ("done" after the last one). */
+export function nextStep(key: OnboardingStepKey): OnboardingStep {
+  const i = ONBOARDING_STEPS.findIndex((s) => s.key === key);
+  return ONBOARDING_STEPS[i + 1]?.key ?? "done";
+}
 
 export type ProfileErrors = Partial<Record<string, ProfileErrorCode>>;
 

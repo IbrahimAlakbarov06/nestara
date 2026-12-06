@@ -17,7 +17,7 @@ import {
 } from "@/lib/db/schema";
 import { AUTO_REPLIES, COMMUNITY_GROUP_IDS, TOPICS } from "@/lib/data/content";
 import { listConversations } from "@/lib/queries/social";
-import { acceptDueDemoRequests, getUnreadCount, requireViewer } from "@/lib/queries/viewer";
+import { acceptDueDemoRequests, getUnreadCount, requireMember } from "@/lib/queries/viewer";
 import type { Comment, Conversation, Message, Post, Student } from "@/lib/types";
 import { fail, ok, run, type ActionResult } from "./result";
 
@@ -27,7 +27,7 @@ const id = z.string().min(1).max(64);
 
 export async function toggleGroupMembership(groupId: string): Promise<ActionResult<{ joined: boolean; members: number }>> {
   return run<{ joined: boolean; members: number }>(async () => {
-    const viewer = await requireViewer();
+    const viewer = await requireMember();
     const gid = id.safeParse(groupId);
     if (!gid.success) return fail("invalid");
 
@@ -62,7 +62,7 @@ const postSchema = z.object({
 
 export async function createPost(input: z.input<typeof postSchema>): Promise<ActionResult<Post>> {
   return run(async () => {
-    const viewer = await requireViewer();
+    const viewer = await requireMember();
     const r = postSchema.safeParse(input);
     if (!r.success) return fail("invalid");
     const [p] = await db.insert(post).values({ authorId: viewer.profileId, ...r.data }).returning();
@@ -83,7 +83,7 @@ export async function createPost(input: z.input<typeof postSchema>): Promise<Act
 
 export async function deletePost(postId: string): Promise<ActionResult> {
   return run(async () => {
-    const viewer = await requireViewer();
+    const viewer = await requireMember();
     const pid = id.safeParse(postId);
     if (!pid.success) return fail("invalid");
     const del = await db.delete(post).where(and(eq(post.id, pid.data), eq(post.authorId, viewer.profileId))).returning({ id: post.id });
@@ -93,7 +93,7 @@ export async function deletePost(postId: string): Promise<ActionResult> {
 
 export async function togglePostLike(postId: string): Promise<ActionResult<{ liked: boolean; likes: number }>> {
   return run(async () => {
-    const viewer = await requireViewer();
+    const viewer = await requireMember();
     const pid = id.safeParse(postId);
     if (!pid.success) return fail("invalid");
     const [p] = await db.select({ id: post.id, baseLikes: post.baseLikes }).from(post).where(eq(post.id, pid.data)).limit(1);
@@ -113,7 +113,7 @@ const commentSchema = z.object({ postId: id, text: z.string().trim().min(1).max(
 
 export async function addComment(postId: string, text: string): Promise<ActionResult<Comment>> {
   return run(async () => {
-    const viewer = await requireViewer();
+    const viewer = await requireMember();
     const r = commentSchema.safeParse({ postId, text });
     if (!r.success) return fail("invalid");
     const [p] = await db.select({ id: post.id }).from(post).where(eq(post.id, r.data.postId)).limit(1);
@@ -125,7 +125,7 @@ export async function addComment(postId: string, text: string): Promise<ActionRe
 
 export async function deleteComment(commentId: string): Promise<ActionResult> {
   return run(async () => {
-    const viewer = await requireViewer();
+    const viewer = await requireMember();
     const cid = id.safeParse(commentId);
     if (!cid.success) return fail("invalid");
     const del = await db
@@ -156,7 +156,7 @@ async function areConnected(a: string, b: string) {
 /** Find or create the 1:1 conversation with an accepted connection. */
 export async function openConversation(profileId: string): Promise<ActionResult<{ id: string }>> {
   return run(async () => {
-    const viewer = await requireViewer();
+    const viewer = await requireMember();
     const other = id.safeParse(profileId);
     if (!other.success || other.data === viewer.profileId) return fail("invalid");
     await acceptDueDemoRequests(viewer.profileId);
@@ -192,7 +192,7 @@ const sendSchema = z.object({ conversationId: id, text: z.string().trim().min(1)
 /** Send a message. Only participants who are (still) connected may write. Demo students reply a moment later. */
 export async function sendMessage(conversationId: string, text: string): Promise<ActionResult<{ message: Message; replyAt: string | null }>> {
   return run(async () => {
-    const viewer = await requireViewer();
+    const viewer = await requireMember();
     const r = sendSchema.safeParse({ conversationId, text });
     if (!r.success) return fail("invalid");
 
@@ -250,7 +250,7 @@ export async function sendMessage(conversationId: string, text: string): Promise
 /** Polling endpoint for /messages (~every 4s): marks the open thread read and returns the inbox. */
 export async function pollInbox(activeConversationId: string | null): Promise<ActionResult<{ conversations: Conversation[]; people: Student[]; unread: number }>> {
   return run(async () => {
-    const viewer = await requireViewer();
+    const viewer = await requireMember();
     const active = activeConversationId ? id.safeParse(activeConversationId) : null;
     if (active?.success) {
       await db

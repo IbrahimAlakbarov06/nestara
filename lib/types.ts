@@ -1,7 +1,12 @@
 // Shared domain types used by the UI. Rows from lib/db/app-schema.ts are mapped
 // into these shapes in lib/queries/*.
 
-export type Gender = "female" | "male";
+export type Gender = "female" | "male" | "prefer_not_to_say";
+
+/** Onboarding progress: two required steps, then optional ones. */
+export type OnboardingStep = "basics" | "destination" | "interests" | "roommate" | "study" | "done";
+/** Optional profile sections counted by the completeness meter. */
+export type ExtraSection = "interests" | "bio" | "roommate" | "study";
 export type Accommodation = "Shared apartment" | "Student dorm" | "Private room" | "Studio share";
 export type Smoking = "Non-smoker" | "Outside only" | "Smoker";
 export type Cleaning = "Very tidy" | "Tidy" | "Relaxed";
@@ -117,5 +122,9 @@ export interface Viewer {
   profileId: string;
   name: string;
   photo: string | null;
-  onboarded: boolean;
+  /** Required basics saved → listed everywhere and allowed to act. */
+  basics: boolean;
+  /** 0–100, see lib/completeness.ts */
+  completeness: number;
+  missing: ExtraSection[];
 }

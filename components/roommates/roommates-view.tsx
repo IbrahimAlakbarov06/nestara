@@ -5,6 +5,7 @@ import { useMemo, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { BadgeCheck, CalendarDays, GraduationCap, Home, MapPin, SlidersHorizontal, SearchX, Wallet } from "lucide-react";
 import { PageHeader } from "@/components/shared/page-header";
+import { AppearCta } from "@/components/profile/appear-cta";
 import { FilterSelect, ANY } from "@/components/shared/filter-select";
 import { Chip } from "@/components/shared/chip";
 import { SmartImage } from "@/components/shared/smart-image";
@@ -144,6 +145,9 @@ export function RoommatesView() {
   return (
     <>
       <PageHeader eyebrow={t.roommates.eyebrow} title={t.roommates.title} subtitle={t.roommates.subtitle} />
+      <div className="mx-auto max-w-7xl px-5 md:px-8">
+        <AppearCta section="roommate" />
+      </div>
       <section className="mx-auto grid max-w-7xl gap-8 px-5 pb-28 md:px-8 lg:grid-cols-[300px_1fr]">
         {/* Desktop sidebar */}
         <aside className="hidden lg:block">

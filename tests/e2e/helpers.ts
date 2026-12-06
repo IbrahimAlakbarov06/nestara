@@ -1,0 +1,81 @@
+import { expect, type Page } from "@playwright/test";
+import { TEST_EMAIL_DOMAIN } from "./env";
+
+export const PASSWORD = "Nestara-e2e-2027";
+
+/** A unique test account. The name has a random tag so Explore search finds exactly this user. */
+export function newUser(label: string) {
+  const tag = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+  return { email: `${label}-${tag}@${TEST_EMAIL_DOMAIN}`, name: `${label.toUpperCase()} Tester ${tag}` };
+}
+
+export async function register(page: Page, email: string, password = PASSWORD) {
+  await page.goto("/register");
+  await page.getByLabel("Email").fill(email);
+  await page.getByLabel("Password", { exact: true }).fill(password);
+  await page.getByLabel("Confirm password").fill(password);
+  await page.getByRole("button", { name: "Create account" }).click();
+  await page.waitForURL(/\/onboarding/);
+}
+
+export async function login(page: Page, email: string, password = PASSWORD) {
+  await page.goto("/login");
+  await page.getByLabel("Email").fill(email);
+  await page.getByLabel("Password", { exact: true }).fill(password);
+  await page.getByRole("button", { name: "Log in" }).click();
+  await page.waitForURL((u) => !u.pathname.startsWith("/login"));
+}
+
+export interface Basics {
+  name: string;
+  gender?: "Female" | "Male" | "Prefer not to say";
+  fromCity?: string;
+  fromCountry?: string;
+  destCity?: string;
+  destCountry?: string;
+  university?: string;
+}
+
+/** Fill both required onboarding steps (About you → Where you're going). */
+export async function completeBasics(page: Page, b: Basics) {
+  // Step 1 is required: no "Skip" here.
+  await expect(page.getByRole("button", { name: "Skip for now" })).toHaveCount(0);
+  await page.getByLabel("Full name").fill(b.name);
+  await page.getByRole("button", { name: b.gender ?? "Female", exact: true }).click();
+  await page.getByLabel("Home city").fill(b.fromCity ?? "Baku");
+  await page.getByLabel("Home country").fill(b.fromCountry ?? "Azerbaijan");
+  await page.getByRole("button", { name: "Continue" }).click();
+
+  await expect(page.getByRole("button", { name: "Skip for now" })).toHaveCount(0);
+  await page.getByLabel("Destination city").fill(b.destCity ?? "Riga");
+  await page.getByLabel("Destination country").fill(b.destCountry ?? "Latvia");
+  await page.getByLabel("Target university").fill(b.university ?? "Riga Technical University");
+  await pickArrival(page);
+  await page.getByRole("button", { name: "Continue" }).click();
+  await expect(page.getByText("You're on Nestara now")).toBeVisible();
+}
+
+/** Open the MonthYearPicker and choose September of next year. */
+export async function pickArrival(page: Page) {
+  const year = String(new Date().getFullYear() + 1);
+  await page.getByRole("button", { name: "Pick a month" }).click();
+  await page.getByRole("radio", { name: year }).click();
+  await page.getByRole("button", { name: `Sep ${year}` }).click();
+}
+
+/** Skip an optional step and wait until the wizard has moved on (steps animate in/out). */
+export async function skipStep(page: Page) {
+  const step = page.getByText(/^Step \d of \d$/);
+  const before = await step.textContent();
+  await page.getByRole("button", { name: "Skip for now" }).click();
+  await expect(step).not.toHaveText(before ?? "", { timeout: 10_000 }).catch(() => {}); // last step navigates away
+}
+
+/** Search Explore for a name and return the matching card's "View profile" link. */
+export async function findInExplore(page: Page, name: string) {
+  await page.goto("/explore");
+  await page.getByPlaceholder(/search/i).fill(name);
+  const link = page.getByRole("link", { name: "View profile" });
+  await expect(link).toHaveCount(1);
+  return link;
+}

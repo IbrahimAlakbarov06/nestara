@@ -113,7 +113,8 @@ export const auth = betterAuth({
   },
 
   rateLimit: {
-    enabled: process.env.NODE_ENV === "production",
+    // Off in dev, and in the local e2e build (E2E=1 is ignored on Vercel), where tests sign up many users quickly.
+    enabled: process.env.NODE_ENV === "production" && !(process.env.E2E === "1" && !process.env.VERCEL),
     storage: "database", // shared across serverless instances
     window: 60,
     max: 100,

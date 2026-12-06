@@ -5,6 +5,7 @@ import { useMemo, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { CalendarClock, Check, MapPin, Plus, SearchX, Target, Users, Wifi } from "lucide-react";
 import { PageHeader } from "@/components/shared/page-header";
+import { AppearCta } from "@/components/profile/appear-cta";
 import { FilterSelect, ANY } from "@/components/shared/filter-select";
 import { Chip } from "@/components/shared/chip";
 import { Avatar } from "@/components/shared/smart-image";
@@ -78,6 +79,7 @@ export function StudyView({ groups: STUDY_GROUPS, joined: initialJoined }: { gro
       <PageHeader eyebrow={t.study.eyebrow} title={t.study.title} subtitle={t.study.subtitle} />
 
       <section className="mx-auto max-w-7xl px-5 pb-28 md:px-8">
+        <AppearCta section="study" />
         {/* Exam rail */}
         <div className="no-scrollbar -mx-5 flex gap-2 overflow-x-auto px-5 pb-2 md:mx-0 md:flex-wrap md:px-0">
           {[{ id: "all" as const, label: t.study.all }, ...EXAMS].map((e) => (

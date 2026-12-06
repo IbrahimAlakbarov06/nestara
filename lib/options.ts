@@ -1,6 +1,7 @@
-import type { Accommodation, Cleaning, Exam, Level, Lifestyle, Schedule, Sleep, Smoking, StudyMode } from "@/lib/types";
+import type { Gender, Accommodation, Cleaning, Exam, Level, Lifestyle, Schedule, Sleep, Smoking, StudyMode } from "@/lib/types";
 
 /** Fixed option lists shared by filters, onboarding/account forms and Zod schemas. */
+export const GENDERS = ["female", "male", "prefer_not_to_say"] as const satisfies readonly Gender[];
 export const ACCOMMODATION = ["Shared apartment", "Student dorm", "Private room", "Studio share"] as const satisfies readonly Accommodation[];
 export const LIFESTYLE = ["Quiet", "Social", "Sporty", "Loves cooking", "Gamer", "Music", "Pet-friendly", "Homebody"] as const satisfies readonly Lifestyle[];
 export const SMOKING = ["Non-smoker", "Outside only", "Smoker"] as const satisfies readonly Smoking[];

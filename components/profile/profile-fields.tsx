@@ -16,6 +16,7 @@ import { useI18n } from "@/lib/i18n";
 import {
   ACCOMMODATION,
   CLEANING,
+  GENDERS,
   LEVELS,
   LIFESTYLE,
   MODES,
@@ -92,6 +93,15 @@ export function BasicsSection({ value, set, errors }: SectionProps) {
         onChange={(e) => set({ name: e.target.value })}
         error={err("name")}
       />
+      <Field label={t.onboarding.gender} error={err("gender")} className="sm:col-span-2">
+        <div role="radiogroup" aria-label={t.onboarding.gender} className="grid grid-cols-1 gap-1.5 min-[420px]:grid-cols-3">
+          {GENDERS.map((g) => (
+            <Chip key={g} active={value.gender === g} onClick={() => set({ gender: g })} className="h-10 justify-center">
+              {t.profile.gender[g]}
+            </Chip>
+          ))}
+        </div>
+      </Field>
       <TextField label={t.onboarding.fromCity} value={value.fromCity} maxLength={80} placeholder={t.onboarding.fromCityPlaceholder} onChange={(e) => set({ fromCity: e.target.value })} error={err("fromCity")} />
       <TextField label={t.onboarding.fromCountry} value={value.fromCountry} maxLength={80} placeholder={t.onboarding.fromCountryPlaceholder} onChange={(e) => set({ fromCountry: e.target.value })} error={err("fromCountry")} />
     </div>

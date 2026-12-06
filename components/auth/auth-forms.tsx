@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { AlertCircle, ArrowRight, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -43,6 +43,12 @@ function FormAlert({ children }: { children: React.ReactNode }) {
   );
 }
 
+/** Read named inputs straight from the form. */
+function fromForm<K extends string>(form: HTMLFormElement, names: Record<K, string>): Record<K, string> {
+  const fd = new FormData(form);
+  return Object.fromEntries(Object.entries(names).map(([k, n]) => [k, String(fd.get(n as string) ?? "")])) as Record<K, string>;
+}
+
 const withNext = (path: string, next?: string) => (next ? `${path}?next=${encodeURIComponent(next)}` : path);
 
 export function RegisterForm({ next }: { next?: string }) {
@@ -61,17 +67,24 @@ export function RegisterForm({ next }: { next?: string }) {
     return r;
   };
 
+  // Always build on the latest values: autofill can change several fields in the same tick.
+  const latest = useRef(values);
   const update = (k: keyof typeof values) => (e: React.ChangeEvent<HTMLInputElement>) => {
-    const v = { ...values, [k]: e.target.value };
+    const v = { ...latest.current, [k]: e.target.value };
+    latest.current = v;
     setValues(v);
     setFormError(null);
     if (touched) validate(v);
   };
 
-  const submit = async (e: React.FormEvent) => {
+  const submit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     setTouched(true);
-    const r = validate();
+    // Source of truth = what is actually in the inputs (password managers don't always fire change events).
+    const v = fromForm(e.currentTarget, { email: "email", password: "new-password", confirmPassword: "confirm-password" });
+    latest.current = v;
+    setValues(v);
+    const r = validate(v);
     if (!r.success) return;
     setPending(true);
     setFormError(null);
@@ -169,17 +182,23 @@ export function LoginForm({ next }: { next?: string }) {
     return r;
   };
 
+  // Always build on the latest values: autofill can change several fields in the same tick.
+  const latest = useRef(values);
   const update = (k: keyof typeof values) => (e: React.ChangeEvent<HTMLInputElement>) => {
-    const v = { ...values, [k]: e.target.value };
+    const v = { ...latest.current, [k]: e.target.value };
+    latest.current = v;
     setValues(v);
     setFormError(null);
     if (touched) validate(v);
   };
 
-  const submit = async (e: React.FormEvent) => {
+  const submit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     setTouched(true);
-    const r = validate();
+    const v = fromForm(e.currentTarget, { email: "email", password: "password" });
+    latest.current = v;
+    setValues(v);
+    const r = validate(v);
     if (!r.success) return;
     setPending(true);
     setFormError(null);

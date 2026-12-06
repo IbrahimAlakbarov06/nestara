@@ -99,8 +99,8 @@ export function Navbar() {
             </AnimatePresence>
           </Link>
           <Button asChild variant="glow" size="sm" className="hidden h-10 px-4 sm:inline-flex">
-            <Link href="/explore">
-              {t.nav.cta} <ArrowUpRight />
+            <Link href="/register">
+              {t.nav.signup} <ArrowUpRight />
             </Link>
           </Button>
           <MobileMenu links={links} isActive={isActive} />

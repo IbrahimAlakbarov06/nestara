@@ -92,7 +92,7 @@ export function MessagesView() {
               );
             })}
           </ul>
-          <p className="border-t border-white/[0.07] px-5 py-3 text-[11px] text-muted-2">{t.messages.demo}</p>
+          <p className="border-t border-white/[0.07] px-5 py-3 text-[11px] text-muted-2">{t.messages.footer}</p>
         </aside>
 
         {/* Thread */}

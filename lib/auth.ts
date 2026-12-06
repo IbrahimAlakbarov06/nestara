@@ -1,10 +1,49 @@
 import { betterAuth, type BetterAuthOptions } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { nextCookies } from "better-auth/next-js";
+import { APIError, createAuthMiddleware } from "better-auth/api";
 import { db } from "@/lib/db";
 import * as schema from "@/lib/db/schema";
 import { env } from "@/lib/env";
-import { PASSWORD_MAX, PASSWORD_MIN } from "@/lib/validation/auth";
+import {
+  PASSWORD_MAX,
+  PASSWORD_MIN,
+  loginSchema,
+  nameFromEmail,
+  newPasswordSchema,
+  signUpServerSchema,
+} from "@/lib/validation/auth";
+
+/**
+ * Server-side enforcement of the same Zod rules the forms use.
+ * Runs inside the HTTP handler, so Better Auth's rate limiter still applies first.
+ */
+const validateAuthInput = createAuthMiddleware(async (ctx) => {
+  const body = (ctx.body ?? {}) as Record<string, unknown>;
+
+  if (ctx.path === "/sign-up/email") {
+    const r = signUpServerSchema.safeParse(body);
+    if (!r.success) throw new APIError("BAD_REQUEST", { message: r.error.issues[0]!.message, code: "VALIDATION_ERROR" });
+    // Only accept the fields we expect; the name is always derived from the email.
+    return {
+      context: {
+        body: { email: r.data.email, password: r.data.password, name: nameFromEmail(r.data.email), image: undefined, callbackURL: body.callbackURL },
+      },
+    };
+  }
+
+  if (ctx.path === "/sign-in/email") {
+    const r = loginSchema.safeParse(body);
+    // Same generic error as a wrong password — never reveal anything about the account.
+    if (!r.success) throw new APIError("UNAUTHORIZED", { message: "Invalid email or password", code: "INVALID_EMAIL_OR_PASSWORD" });
+    return { context: { body: { ...body, email: r.data.email, password: r.data.password } } };
+  }
+
+  if (ctx.path === "/change-password") {
+    const r = newPasswordSchema.safeParse(body.newPassword);
+    if (!r.success) throw new APIError("BAD_REQUEST", { message: r.error.issues[0]!.message, code: "VALIDATION_ERROR" });
+  }
+});
 
 /**
  * Base URL:
@@ -36,8 +75,23 @@ export const auth = betterAuth({
   // Later: socialProviders: { google: {...} } and emailVerification: {...}
 
   user: {
-    deleteUser: { enabled: true },
+    deleteUser: { enabled: true }, // profile + all social data cascade via FKs
   },
+
+  databaseHooks: {
+    user: {
+      create: {
+        // Never trust a client-supplied avatar URL at sign-up.
+        before: async (user) => ({ data: { ...user, image: null } }),
+        // Every account gets a (not yet onboarded) student profile right away.
+        after: async (user) => {
+          await db.insert(schema.studentProfile).values({ userId: user.id, name: user.name }).onConflictDoNothing();
+        },
+      },
+    },
+  },
+
+  hooks: { before: validateAuthInput },
 
   session: {
     expiresIn: 60 * 60 * 24 * 30, // 30 days

@@ -41,6 +41,9 @@ export const registerSchema = z
     error: "confirmMismatch" satisfies AuthErrorCode,
   });
 
+/** What the server checks on /sign-up/email (the confirm field never leaves the browser). */
+export const signUpServerSchema = z.object({ email: emailSchema, password: newPasswordSchema });
+
 export const loginSchema = z.object({
   email: emailSchema,
   password: z.string().min(1, { error: "passwordRequired" satisfies AuthErrorCode }),

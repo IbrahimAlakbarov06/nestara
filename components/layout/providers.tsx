@@ -5,6 +5,7 @@ import { AuthPromptProvider } from "@/components/auth/auth-prompt";
 import { ProfileBanner } from "@/components/auth/profile-banner";
 import { I18nProvider } from "@/lib/i18n";
 import { NestaraProvider, type NestaraState } from "@/lib/store";
+import { LocaleSync } from "./locale-sync";
 import { SmoothScroll } from "./smooth-scroll";
 
 export function Providers({
@@ -19,6 +20,7 @@ export function Providers({
       <NestaraProvider initial={initial}>
         <AuthPromptProvider>
           <SmoothScroll />
+          <LocaleSync />
           {children}
           <ProfileBanner />
           <Toaster

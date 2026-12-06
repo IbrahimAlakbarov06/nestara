@@ -12,10 +12,10 @@ import { fmt, useI18n } from "@/lib/i18n";
 import { loginSchema, nameFromEmail, registerSchema, safeNext, type AuthErrorCode } from "@/lib/validation/auth";
 import { toast } from "sonner";
 
-type Errors<K extends string> = Partial<Record<K, AuthErrorCode>>;
+export type Errors<K extends string> = Partial<Record<K, AuthErrorCode>>;
 
 /** First Zod issue per field, as an error code. */
-function collect<K extends string>(issues: { path: PropertyKey[]; message: string }[]): Errors<K> {
+export function collect<K extends string>(issues: { path: PropertyKey[]; message: string }[]): Errors<K> {
   const out: Errors<K> = {};
   for (const i of issues) {
     const k = String(i.path[0]) as K;
@@ -24,7 +24,7 @@ function collect<K extends string>(issues: { path: PropertyKey[]; message: strin
   return out;
 }
 
-function FormAlert({ children }: { children: React.ReactNode }) {
+export function FormAlert({ children }: { children: React.ReactNode }) {
   return (
     <AnimatePresence initial={false}>
       {children && (
@@ -44,7 +44,7 @@ function FormAlert({ children }: { children: React.ReactNode }) {
 }
 
 /** Read named inputs straight from the form. */
-function fromForm<K extends string>(form: HTMLFormElement, names: Record<K, string>): Record<K, string> {
+export function fromForm<K extends string>(form: HTMLFormElement, names: Record<K, string>): Record<K, string> {
   const fd = new FormData(form);
   return Object.fromEntries(Object.entries(names).map(([k, n]) => [k, String(fd.get(n as string) ?? "")])) as Record<K, string>;
 }
@@ -52,7 +52,7 @@ function fromForm<K extends string>(form: HTMLFormElement, names: Record<K, stri
 const withNext = (path: string, next?: string) => (next ? `${path}?next=${encodeURIComponent(next)}` : path);
 
 export function RegisterForm({ next }: { next?: string }) {
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
   const router = useRouter();
   const [values, setValues] = useState({ email: "", password: "", confirmPassword: "" });
   const [errors, setErrors] = useState<Errors<keyof typeof values>>({});
@@ -89,7 +89,7 @@ export function RegisterForm({ next }: { next?: string }) {
     setPending(true);
     setFormError(null);
     const { email, password } = r.data;
-    const { error } = await signUp.email({ email, password, name: nameFromEmail(email) });
+    const { error } = await signUp.email({ email, password, name: nameFromEmail(email), locale: lang });
     if (error) {
       setPending(false);
       if (error.status === 429) setFormError("tooManyRequests");
@@ -243,7 +243,11 @@ export function LoginForm({ next }: { next?: string }) {
         onChange={update("password")}
         error={err("password")}
       />
-      {/* Later: "Forgot password?" link goes here (password reset). */}
+      <p className="-mt-1 text-right">
+        <Link href="/forgot-password" className="text-[12.5px] font-medium text-lavender underline-offset-4 hover:underline">
+          {t.auth.forgotLink}
+        </Link>
+      </p>
       <Button type="submit" size="lg" className="w-full" disabled={pending}>
         {pending ? <><Loader2 className="animate-spin" /> {t.auth.loggingIn}</> : <>{t.auth.login} <ArrowRight /></>}
       </Button>

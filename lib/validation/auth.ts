@@ -41,6 +41,19 @@ export const registerSchema = z
     error: "confirmMismatch" satisfies AuthErrorCode,
   });
 
+/** Password reset form: same rules as registration. */
+export const resetPasswordSchema = z
+  .object({
+    password: newPasswordSchema,
+    confirmPassword: z.string().min(1, { error: "confirmRequired" satisfies AuthErrorCode }),
+  })
+  .refine((v) => v.password === v.confirmPassword, {
+    path: ["confirmPassword"],
+    error: "confirmMismatch" satisfies AuthErrorCode,
+  });
+
+export const forgotPasswordSchema = z.object({ email: emailSchema });
+
 /** What the server checks on /sign-up/email (the confirm field never leaves the browser). */
 export const signUpServerSchema = z.object({ email: emailSchema, password: newPasswordSchema });
 

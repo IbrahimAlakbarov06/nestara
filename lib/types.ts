@@ -125,6 +125,8 @@ export interface Viewer {
   profileId: string;
   name: string;
   photo: string | null;
+  /** Stored UI language (emails); kept in sync with the language switch. */
+  locale: "en" | "az";
   gender: Gender | null;
   /** The viewer's roommate gender preference (null = not looking for a roommate). */
   roommateGender: RoommateGender | null;

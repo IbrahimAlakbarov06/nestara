@@ -12,6 +12,9 @@ const schema = z.object({
   BETTER_AUTH_SECRET: z.string().min(32, { error: "BETTER_AUTH_SECRET must be at least 32 characters (openssl rand -base64 32)" }),
   // On Vercel preview deployments the URL changes per deploy, so it is derived from VERCEL_URL instead.
   BETTER_AUTH_URL: isPreview ? z.url().optional() : z.url({ error: "BETTER_AUTH_URL must be set, e.g. http://localhost:3000" }),
+  // Email (Resend). Without a key, development prints emails to the server console instead.
+  RESEND_API_KEY: z.string().min(1).optional(),
+  EMAIL_FROM: z.string().min(3).default("Nestara <onboarding@resend.dev>"),
   VERCEL_ENV: z.enum(["production", "preview", "development"]).optional(),
   VERCEL_URL: z.string().optional(),
   VERCEL_BRANCH_URL: z.string().optional(),

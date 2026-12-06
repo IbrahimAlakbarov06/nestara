@@ -9,6 +9,8 @@ export const PORT = 3100;
 export const BASE_URL = `http://localhost:${PORT}`;
 /** Every account the tests create uses this domain, so cleanup can never touch a real user. */
 export const TEST_EMAIL_DOMAIN = "e2e.nestara.test";
+/** The e2e build writes emails here instead of sending them (see lib/email/send.ts). */
+export const OUTBOX = `${process.cwd()}/.e2e-outbox`;
 
 /** The shared Dev/Preview/Production Neon endpoint. e2e must never run against it. */
 const PRODUCTION_ENDPOINT = "ep-patient-leaf";

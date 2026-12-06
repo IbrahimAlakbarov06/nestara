@@ -1,5 +1,5 @@
 import { defineConfig, devices } from "@playwright/test";
-import { BASE_URL, PORT, testDatabaseUrl } from "./tests/e2e/env";
+import { BASE_URL, OUTBOX, PORT, testDatabaseUrl } from "./tests/e2e/env";
 
 const db = testDatabaseUrl();
 
@@ -35,6 +35,7 @@ export default defineConfig({
       BETTER_AUTH_URL: BASE_URL,
       NEXT_DIST_DIR: ".next-e2e",
       E2E: "1",
+      E2E_OUTBOX: OUTBOX,
     },
   },
 });

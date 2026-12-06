@@ -1,5 +1,6 @@
+import { readFile } from "node:fs/promises";
 import { expect, type Page } from "@playwright/test";
-import { TEST_EMAIL_DOMAIN } from "./env";
+import { OUTBOX, TEST_EMAIL_DOMAIN } from "./env";
 
 export const PASSWORD = "Nestara-e2e-2027";
 
@@ -100,3 +101,32 @@ export async function roommateOnly(page: Page, genderPref: "Same gender only" | 
 export const filterChip = (page: Page, name: string) => page.locator("aside").getByRole("button", { name, exact: true });
 /** A roommate card by the student's name. */
 export const roommateCard = (page: Page, name: string) => page.getByRole("heading", { name: new RegExp(name) });
+
+export interface SentEmail {
+  to: string;
+  subject: string;
+  html: string;
+  text: string;
+  sentAt: string;
+}
+
+/** Wait for the e2e build to "send" an email to `to` (newer than `since`). */
+export async function waitForEmail(to: string, since = new Date(0)): Promise<SentEmail> {
+  let found: SentEmail | null = null;
+  await expect
+    .poll(
+      async () => {
+        try {
+          const m = JSON.parse(await readFile(`${OUTBOX}/${to.toLowerCase()}.json`, "utf8")) as SentEmail;
+          if (new Date(m.sentAt) > since) found = m;
+        } catch {}
+        return !!found;
+      },
+      { timeout: 15_000 }
+    )
+    .toBe(true);
+  return found!;
+}
+
+/** The first http(s) link in an email's plain-text part. */
+export const linkIn = (m: SentEmail) => m.text.split("\n").find((l) => /^https?:\/\//.test(l.trim()))!.trim();

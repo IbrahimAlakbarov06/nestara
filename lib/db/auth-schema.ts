@@ -22,6 +22,7 @@ export const user = pgTable("user", {
     .defaultNow()
     .$onUpdate(() => /* @__PURE__ */ new Date())
     .notNull(),
+  locale: text("locale").default("en"),
 });
 
 export const session = pgTable(

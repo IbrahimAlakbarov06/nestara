@@ -1,6 +1,7 @@
 node_modules
 .next
 .next-e2e
+.e2e-outbox
 test-results
 playwright-report
 out

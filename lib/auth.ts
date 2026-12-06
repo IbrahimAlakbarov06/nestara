@@ -1,14 +1,18 @@
 import { betterAuth, type BetterAuthOptions } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { nextCookies } from "better-auth/next-js";
+import { after } from "next/server";
 import { APIError, createAuthMiddleware } from "better-auth/api";
 import { eq, inArray } from "drizzle-orm";
 import { db } from "@/lib/db";
 import * as schema from "@/lib/db/schema";
 import { env } from "@/lib/env";
+import { resetPasswordEmail } from "@/lib/email/reset-password";
+import { sendEmail } from "@/lib/email/send";
 import {
   PASSWORD_MAX,
   PASSWORD_MIN,
+  emailSchema,
   loginSchema,
   nameFromEmail,
   newPasswordSchema,
@@ -28,7 +32,14 @@ const validateAuthInput = createAuthMiddleware(async (ctx) => {
     // Only accept the fields we expect; the name is always derived from the email.
     return {
       context: {
-        body: { email: r.data.email, password: r.data.password, name: nameFromEmail(r.data.email), image: undefined, callbackURL: body.callbackURL },
+        body: {
+          email: r.data.email,
+          password: r.data.password,
+          name: nameFromEmail(r.data.email),
+          image: undefined,
+          locale: body.locale === "az" ? "az" : "en",
+          callbackURL: body.callbackURL,
+        },
       },
     };
   }
@@ -40,9 +51,16 @@ const validateAuthInput = createAuthMiddleware(async (ctx) => {
     return { context: { body: { ...body, email: r.data.email, password: r.data.password } } };
   }
 
-  if (ctx.path === "/change-password") {
+  if (ctx.path === "/change-password" || ctx.path === "/reset-password") {
     const r = newPasswordSchema.safeParse(body.newPassword);
     if (!r.success) throw new APIError("BAD_REQUEST", { message: r.error.issues[0]!.message, code: "VALIDATION_ERROR" });
+  }
+
+  if (ctx.path === "/request-password-reset") {
+    const r = emailSchema.safeParse(body.email);
+    // Same answer as for an unknown address: never reveal anything about accounts.
+    if (!r.success) throw new APIError("BAD_REQUEST", { message: "emailInvalid", code: "VALIDATION_ERROR" });
+    return { context: { body: { email: r.data, redirectTo: "/reset-password" } } };
   }
 });
 
@@ -71,11 +89,27 @@ export const auth = betterAuth({
     autoSignIn: true, // sign-up → signed in → /onboarding
     minPasswordLength: PASSWORD_MIN,
     maxPasswordLength: PASSWORD_MAX,
-    // Later: requireEmailVerification + sendResetPassword go here.
+    // Password reset: the emailed link is single-use, valid for 1 hour, and signs out every other session.
+    resetPasswordTokenExpiresIn: 60 * 60,
+    revokeSessionsOnPasswordReset: true,
+    sendResetPassword: async ({ user, url }) => {
+      try {
+        const locale = (user as { locale?: string | null }).locale;
+        await sendEmail(resetPasswordEmail({ to: user.email, name: user.name, url, locale }));
+      } catch (e) {
+        // Never surface delivery problems to the requester (the answer must not depend on the account).
+        console.error("[auth] reset email failed:", e instanceof Error ? e.message : e);
+      }
+    },
+    // Later: requireEmailVerification goes here.
   },
   // Later: socialProviders: { google: {...} } and emailVerification: {...}
 
   user: {
+    additionalFields: {
+      // UI language ("en" | "az"), used for emails. Set at sign-up and whenever the user switches language.
+      locale: { type: "string", required: false, defaultValue: "en", input: true },
+    },
     deleteUser: {
       enabled: true,
       // Profile, connections, posts, likes, comments and memberships cascade via FKs.
@@ -109,7 +143,9 @@ export const auth = betterAuth({
   session: {
     expiresIn: 60 * 60 * 24 * 30, // 30 days
     updateAge: 60 * 60 * 24, // refresh daily
-    cookieCache: { enabled: true, maxAge: 60 * 5 },
+    // No cookie cache: a cached session would stay valid for minutes after it was revoked
+    // (password reset, sign-out everywhere). Every check goes to the session table instead.
+    cookieCache: { enabled: false },
   },
 
   rateLimit: {
@@ -122,11 +158,23 @@ export const auth = betterAuth({
       "/sign-in/email": { window: 60, max: 5 },
       "/sign-up/email": { window: 60 * 10, max: 5 },
       "/change-password": { window: 60, max: 5 },
+      "/request-password-reset": { window: 60 * 15, max: 3 },
+      "/reset-password": { window: 60 * 10, max: 10 },
       "/delete-user": { window: 60, max: 5 },
     },
   },
 
   advanced: {
+    // Send emails after the response: requests for known and unknown addresses take the same time.
+    backgroundTasks: {
+      handler: (promise) => {
+        try {
+          after(() => promise);
+        } catch {
+          void promise; // outside a request (scripts): it simply runs to completion
+        }
+      },
+    },
     // Vercel overwrites these with the real client IP, so clients can't spoof them.
     ipAddress: { ipAddressHeaders: ["x-vercel-forwarded-for", "x-real-ip"] },
   },

@@ -43,6 +43,7 @@ export const getViewer = cache(async (): Promise<Viewer | null> => {
   return {
     userId: user.id,
     email: user.email,
+    locale: user.locale === "az" ? "az" : "en",
     profileId: p!.id,
     name: p!.name,
     photo: p!.photo,

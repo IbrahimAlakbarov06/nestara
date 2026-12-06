@@ -85,7 +85,7 @@ export function CommunityView({ initialPosts }: { initialPosts: Post[] }) {
 
       <section className="mx-auto grid max-w-7xl gap-6 px-5 pb-28 md:px-8 lg:grid-cols-[260px_1fr] xl:grid-cols-[260px_1fr_300px]">
         {/* Groups */}
-        <aside className="lg:sticky lg:top-[96px] lg:self-start">
+        <aside className="min-w-0 lg:sticky lg:top-[96px] lg:self-start">
           <p className="mb-3 px-1 font-mono text-[10px] uppercase tracking-[0.18em] text-muted-2">{t.community.groups}</p>
           <div className="no-scrollbar -mx-5 flex gap-2 overflow-x-auto px-5 lg:mx-0 lg:flex-col lg:px-0">
             {[{ id: "all", name: t.community.allGroups, emoji: "🌍", members: COMMUNITY_GROUPS.reduce((n, g) => n + g.members, 0) }, ...COMMUNITY_GROUPS].map((g) => (

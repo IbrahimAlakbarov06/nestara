@@ -23,8 +23,8 @@ test("Riga, Latvia → the cover is never Istanbul", async ({ page }, info) => {
 
   const cover = page.locator("[data-cover]").first();
   const kind = await cover.getAttribute("data-cover");
-  expect(kind).not.toContain(CITY_PHOTOS.istanbul!.id);
-  if (CITY_PHOTOS.riga) expect(kind).toBe(`city:${CITY_PHOTOS.riga.id}`);
+  expect(kind).not.toContain(CITY_PHOTOS.istanbul!.src);
+  if (CITY_PHOTOS.riga) expect(kind).toBe(`city:${CITY_PHOTOS.riga.src}`);
   else expect(kind === "gradient" || kind!.startsWith("country:")).toBe(true);
   // The page names the city over the cover (the gradient fallback has no other image).
   await expect(page.getByText("Riga", { exact: true }).first()).toBeVisible();

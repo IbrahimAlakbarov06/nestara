@@ -1,8 +1,9 @@
 import { CITIES, type City } from "./cities";
 import { COUNTRIES, type Country, type CountryCode } from "./countries";
-import { CITY_PHOTOS, COUNTRY_PHOTOS, type Photo } from "./photos";
+import { photoUrl, type Photo } from "./photo";
+import { CITY_PHOTOS, COUNTRY_PHOTOS } from "./photos";
 
-export { CITIES, COUNTRIES, type City, type Country, type CountryCode, type Photo };
+export { CITIES, COUNTRIES, photoUrl, type City, type Country, type CountryCode, type Photo };
 export type Lang = "en" | "az";
 
 /** Case-, accent- and dotted-i-insensitive key ("İzmir" = "izmir" = "IZMIR"). */

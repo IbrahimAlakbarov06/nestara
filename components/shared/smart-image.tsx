@@ -18,6 +18,7 @@ const PALETTES = [
  */
 export function SmartImage({
   id,
+  src,
   alt,
   w = 800,
   h,
@@ -25,7 +26,9 @@ export function SmartImage({
   label,
   priority,
 }: {
-  id?: string | null; // no id → on-brand gradient + label
+  id?: string | null; // Unsplash id; no id/src → on-brand gradient + label
+  /** A full image URL (Wikimedia, uploaded avatars). Takes precedence over `id`. */
+  src?: string | null;
   alt: string;
   w?: number;
   h?: number;
@@ -33,8 +36,16 @@ export function SmartImage({
   label?: string;
   priority?: boolean;
 }) {
-  const [failed, setFailed] = useState(!id);
+  const url = src || (id ? (/^https?:\/\//.test(id) ? id : unsplash(id, w, h)) : null);
+  const [failed, setFailed] = useState(!url);
   const [loaded, setLoaded] = useState(false);
+  // A new image (e.g. a freshly uploaded avatar) starts over.
+  const [last, setLast] = useState(url);
+  if (last !== url) {
+    setLast(url);
+    setFailed(!url);
+    setLoaded(false);
+  }
   const p = PALETTES[(alt.charCodeAt(0) + alt.length) % PALETTES.length];
 
   return (
@@ -50,10 +61,10 @@ export function SmartImage({
           <span className="display select-none text-[clamp(1.2rem,30cqw,4rem)] text-white/40">{label}</span>
         )}
       </div>
-      {!failed && id && (
+      {!failed && url && (
         // eslint-disable-next-line @next/next/no-img-element
         <img
-          src={unsplash(id, w, h)}
+          src={url}
           alt={alt}
           loading={priority ? "eager" : "lazy"}
           decoding="async"

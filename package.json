@@ -14,7 +14,7 @@
     "db:studio": "drizzle-kit studio",
     "test:e2e": "playwright test",
     "test:smoke": "playwright test -c playwright.smoke.config.ts",
-    "geo:photos": "tsx --env-file=.env.local scripts/fetch-city-images.ts",
+    "geo:photos": "tsx scripts/fetch-city-images.ts",
     "geo:check-photos": "tsx scripts/check-images.ts",
     "auth:generate": "npx auth@1.7.29 generate --config lib/auth.ts --output lib/db/auth-schema.ts"
   },

@@ -1,7 +1,7 @@
 "use client";
 
 import { SmartImage } from "@/components/shared/smart-image";
-import { coverPhoto } from "@/lib/geo";
+import { coverPhoto, photoUrl } from "@/lib/geo";
 import { useI18n } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
@@ -39,33 +39,62 @@ export function CityCover({
   const cover = coverPhoto(country, city);
   const name = label ?? city ?? country ?? "";
   return (
-    <div className={cn("@container relative", className)} data-cover={cover ? `${cover.scope}:${cover.photo.id}` : "gradient"}>
-      <SmartImage id={cover?.photo.id} alt={name} w={w} h={h} label={showLabel ? name : undefined} priority={priority} className="size-full" />
+    <div className={cn("@container relative", className)} data-cover={cover ? `${cover.scope}:${cover.photo.src}` : "gradient"}>
+      <SmartImage src={cover ? photoUrl(cover.photo, w, h) : null} alt={name} w={w} h={h} label={showLabel ? name : undefined} priority={priority} className="size-full" />
       {attribution && <CoverCredit country={country} city={city} className="absolute bottom-2 right-3 z-10" />}
     </div>
   );
 }
 
-/** "Photo: Name / Unsplash" for a place's cover; renders nothing for the gradient fallback. */
+/**
+ * The credit each licence asks for:
+ *  - Wikimedia: "Photo: Author · CC BY-SA 4.0 · Wikimedia Commons" (author, licence and file page linked)
+ *  - Unsplash:  "Photo: Name / Unsplash"
+ * Renders nothing for the gradient fallback.
+ */
 export function CoverCredit({ country, city, className }: { country?: string | null; city?: string | null; className?: string }) {
   const { t } = useI18n();
   const cover = coverPhoto(country, city);
   if (!cover) return null;
-  const { author, authorUrl, pageUrl } = cover.photo;
+  const { source, author, authorUrl, license, licenseUrl, pageUrl } = cover.photo;
+  const A = ({ href, children }: { href?: string | null; children: React.ReactNode }) =>
+    href ? (
+      <a href={href} target="_blank" rel="noopener noreferrer" className="underline-offset-2 hover:text-white hover:underline">
+        {children}
+      </a>
+    ) : (
+      <>{children}</>
+    );
   return (
-    <p className={cn("text-[10.5px] text-white/60 [text-shadow:0_1px_2px_rgba(0,0,0,0.6)]", className)}>
+    <p className={cn("max-w-[min(28rem,70vw)] truncate text-[10.5px] text-white/60 [text-shadow:0_1px_2px_rgba(0,0,0,0.6)]", className)} data-credit={source}>
       {t.common.photo}{" "}
-      {author && authorUrl && (
+      {source === "wikimedia" ? (
         <>
-          <a href={authorUrl} target="_blank" rel="noopener noreferrer" className="underline-offset-2 hover:text-white hover:underline">
-            {author}
-          </a>
-          {" / "}
+          {author && (
+            <>
+              <A href={authorUrl}>{author}</A>
+              {" · "}
+            </>
+          )}
+          {license && (
+            <>
+              <A href={licenseUrl}>{license}</A>
+              {" · "}
+            </>
+          )}
+          <A href={pageUrl}>Wikimedia Commons</A>
+        </>
+      ) : (
+        <>
+          {author && (
+            <>
+              <A href={authorUrl}>{author}</A>
+              {" / "}
+            </>
+          )}
+          <A href={pageUrl ?? UNSPLASH_HOME}>Unsplash</A>
         </>
       )}
-      <a href={pageUrl ?? UNSPLASH_HOME} target="_blank" rel="noopener noreferrer" className="underline-offset-2 hover:text-white hover:underline">
-        Unsplash
-      </a>
     </p>
   );
 }

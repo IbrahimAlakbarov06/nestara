@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { CITY_PHOTOS } from "../../lib/geo/photos";
 
 /** Read-only checks of the deployed site. No sign-ups, no writes. */
 function consoleErrors(page: Page) {
@@ -54,7 +55,8 @@ test("§6: study groups are real (sessions, members, protected create)", async (
 test("§4: a profile cover is its own city (or a gradient), never Istanbul's photo", async ({ page }) => {
   await page.goto("/profile/sofia-novak");
   const cover = await page.locator("[data-cover]").first().getAttribute("data-cover");
-  expect(cover).not.toContain("1524231757912-21f4fe3a7200");
+  expect(cover).not.toContain(CITY_PHOTOS.istanbul!.src);
+  expect(cover).not.toContain("1524231757912-21f4fe3a7200"); // the old Istanbul fallback
 });
 
 test("§5: dropdown lists scroll with the mouse wheel", async ({ page, isMobile }) => {

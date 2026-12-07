@@ -1,172 +1,262 @@
 /**
- * Find one landscape Unsplash photo per city (and a fallback per country) and write
- * lib/geo/photos.ts with attribution. Commit the result.
+ * Pick one freely licensed landscape photo per city (and per country) from Wikimedia Commons
+ * and write lib/geo/photos.ts with attribution. No API key needed. Commit the result.
  *
- *   npm run geo:photos                    # cities/countries without an attributed photo yet
- *   npm run geo:photos -- --only riga,tallinn
- *   npm run geo:photos -- --force         # re-pick everything
+ *   npm run geo:photos                       # places without a Wikimedia photo yet (resumable)
+ *   npm run geo:photos -- --only riga,TR     # specific city slugs / country codes
+ *   npm run geo:photos -- --force            # re-pick everything
  *
- * Needs UNSPLASH_ACCESS_KEY (.env.local). Demo apps get 50 requests/hour: the script stops
- * cleanly when the limit is close and saves what it has, so just run it again later.
- *
- * A photo is only accepted when its tags/description/slug name the city (or country):
- * a missing photo falls back to a gradient, but a wrong city's photo is never acceptable.
+ * How a photo is chosen (a wrong city's photo is never acceptable):
+ *  1. Wikidata: search the city name, keep only an item whose coordinates are within 30 km of
+ *     ours (countries: the English Wikipedia article's item).
+ *  2. Its "image" (P18), then "aerial view" (P8592), from Commons. Fallback: a Commons search for
+ *     the city's skyline/panorama, accepting only files geotagged within 30 km of the city.
+ *  3. Accepted only if landscape (1.2–2.6 : 1), ≥ 1280 px wide and CC0 / CC BY / CC BY-SA / public domain.
+ * No match → no entry → the app shows the country photo or the gradient.
+ * Progress is saved every few places, so an interrupted run just continues next time.
  */
 import { writeFile } from "node:fs/promises";
 import path from "node:path";
-import { CITIES, COUNTRIES, norm } from "../lib/geo";
-import { CITY_PHOTOS, COUNTRY_PHOTOS, type Photo } from "../lib/geo/photos";
+import { CITIES, COUNTRIES, type City } from "../lib/geo";
+import type { Photo } from "../lib/geo/photo";
+import { CITY_PHOTOS, COUNTRY_PHOTOS } from "../lib/geo/photos";
 
-const KEY = process.env.UNSPLASH_ACCESS_KEY;
-if (!KEY) {
-  console.error("UNSPLASH_ACCESS_KEY is missing (add it to .env.local).");
-  process.exit(1);
-}
+// Wikimedia asks clients to identify themselves; a generic name, nothing about the user or project.
+const UA = "city-photo-script/1.0 (Wikidata/Commons image picker)";
+const WD = "https://www.wikidata.org/w/api.php";
+const COMMONS = "https://commons.wikimedia.org/w/api.php";
+const MAX_KM = 30;
+const DELAY_MS = 1000; // between requests; Wikimedia rate-limits fast anonymous clients
 
 const args = process.argv.slice(2);
 const force = args.includes("--force");
-const onlyArg = args.find((a) => a.startsWith("--only"))?.split("=")[1] ?? args[args.indexOf("--only") + 1];
-const only = args.includes("--only") || args.some((a) => a.startsWith("--only=")) ? new Set((onlyArg ?? "").split(",").filter(Boolean)) : null;
+const onlyIdx = args.findIndex((a) => a === "--only" || a.startsWith("--only="));
+const only = onlyIdx >= 0 ? new Set((args[onlyIdx]!.includes("=") ? args[onlyIdx]!.split("=")[1]! : (args[onlyIdx + 1] ?? "")).split(",").filter(Boolean)) : null;
 
-const UTM = "utm_source=nestara&utm_medium=referral";
-const API = "https://api.unsplash.com";
-let remaining = Infinity;
+/** English Wikipedia titles where they differ from our country names. */
+const COUNTRY_TITLES: Record<string, string> = { TR: "Turkey", CZ: "Czech Republic", GE: "Georgia (country)", US: "United States" };
 
-interface UnsplashPhoto {
-  id: string;
-  slug?: string;
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+async function api<T>(base: string, params: Record<string, string>): Promise<T> {
+  const url = `${base}?${new URLSearchParams({ format: "json", formatversion: "2", maxlag: "5", ...params })}`;
+  let wait = DELAY_MS;
+  for (let attempt = 0; attempt < 6; attempt++) {
+    await sleep(wait);
+    const res = await fetch(url, { headers: { "User-Agent": UA, "Api-User-Agent": UA } });
+    if (res.status === 429 || res.status >= 500) {
+      // Back off: the server's Retry-After, or doubling from 5 s.
+      const retry = Number(res.headers.get("retry-after"));
+      wait = Number.isFinite(retry) && retry > 0 ? retry * 1000 : Math.max(5000, wait * 2);
+      continue;
+    }
+    const json = (await res.json()) as T & { error?: { code: string } };
+    if (json.error?.code === "maxlag") {
+      wait = 5000;
+      continue;
+    }
+    if (!res.ok || json.error) throw new Error(`${base} ${res.status} ${json.error?.code ?? ""}`);
+    return json;
+  }
+  throw new Error(`${base}: rate-limited, gave up after retries`);
+}
+
+type Claims = Record<string, { mainsnak: { datavalue?: { value: unknown } } }[]>;
+
+const km = (a: { lat: number; lng: number }, b: { lat: number; lng: number }) => {
+  const r = Math.PI / 180;
+  const x = Math.sin(((b.lat - a.lat) * r) / 2) ** 2 + Math.cos(a.lat * r) * Math.cos(b.lat * r) * Math.sin(((b.lng - a.lng) * r) / 2) ** 2;
+  return 12742 * Math.asin(Math.sqrt(x));
+};
+
+const coordOf = (claims: Claims) => {
+  const v = claims.P625?.[0]?.mainsnak.datavalue?.value as { latitude: number; longitude: number } | undefined;
+  return v ? { lat: v.latitude, lng: v.longitude } : null;
+};
+const filesOf = (claims: Claims) =>
+  ["P18", "P8592"].flatMap((p) => (claims[p] ?? []).map((c) => c.mainsnak.datavalue?.value).filter((v): v is string => typeof v === "string"));
+
+/** The Wikidata item for a city: a name match whose coordinates are within MAX_KM of ours. */
+async function cityItem(city: City): Promise<Claims | null> {
+  const names = [...new Set([city.name, city.az])];
+  for (const name of names) {
+    const s = await api<{ search: { id: string }[] }>(WD, { action: "wbsearchentities", search: name, language: "en", type: "item", limit: "10" });
+    if (!s.search.length) continue;
+    const e = await api<{ entities: Record<string, { claims?: Claims }> }>(WD, { action: "wbgetentities", ids: s.search.map((x) => x.id).join("|"), props: "claims" });
+    for (const { id } of s.search) {
+      const claims = e.entities[id]?.claims;
+      const at = claims && coordOf(claims);
+      if (claims && at && km(at, city) <= MAX_KM && filesOf(claims).length) return claims;
+    }
+  }
+  return null;
+}
+
+async function countryItem(code: string, name: string): Promise<Claims | null> {
+  const e = await api<{ entities: Record<string, { claims?: Claims; missing?: string }> }>(WD, {
+    action: "wbgetentities",
+    sites: "enwiki",
+    titles: COUNTRY_TITLES[code] ?? name,
+    props: "claims",
+  });
+  const item = Object.values(e.entities)[0];
+  return item && !item.missing ? (item.claims ?? null) : null;
+}
+
+const FREE = /^(cc0|cc[ -]by(-sa)?[ -]\d(\.\d)?|cc[ -]by(-sa)?|public domain|pd\b)/i;
+const stripHtml = (html: string) =>
+  html
+    .replace(/<[^>]+>/g, " ")
+    .replace(/&amp;/g, "&")
+    .replace(/&quot;/g, '"')
+    .replace(/&#0?39;/g, "'")
+    .replace(/\s+/g, " ")
+    .trim();
+const firstHref = (html: string) => {
+  const m = /href="([^"]+)"/.exec(html);
+  return m ? (m[1]!.startsWith("//") ? `https:${m[1]}` : m[1]!.startsWith("/") ? `https://commons.wikimedia.org${m[1]}` : m[1]!) : null;
+};
+
+interface ImageInfo {
   width: number;
   height: number;
-  likes: number;
-  premium?: boolean;
-  plus?: boolean;
-  description: string | null;
-  alt_description: string | null;
-  tags?: { title: string }[];
-  urls: { raw: string };
-  links: { html: string; download_location: string };
-  user: { name: string; links: { html: string } };
+  thumburl?: string;
+  descriptionurl: string;
+  extmetadata?: Record<string, { value: string }>;
 }
 
-async function api<T>(url: string): Promise<T | null> {
-  if (remaining < 3) return null;
-  const res = await fetch(url, { headers: { Authorization: `Client-ID ${KEY}`, "Accept-Version": "v1" } });
-  remaining = Number(res.headers.get("x-ratelimit-remaining") ?? remaining);
-  if (res.status === 403 || res.status === 429) {
-    remaining = 0;
-    return null;
-  }
-  if (!res.ok) throw new Error(`Unsplash ${res.status} for ${url.replace(API, "")}`);
-  return (await res.json()) as T;
-}
-
-const textOf = (p: UnsplashPhoto) => norm([p.slug, p.description, p.alt_description, ...(p.tags ?? []).map((t) => t.title)].filter(Boolean).join(" "));
-
-async function pick(query: string, names: string[]): Promise<UnsplashPhoto | null> {
-  const r = await api<{ results: UnsplashPhoto[] }>(
-    `${API}/search/photos?${new URLSearchParams({ query, orientation: "landscape", per_page: "20", content_filter: "high", order_by: "relevant" })}`
-  );
-  if (!r) return null;
-  const wanted = names.map(norm).filter(Boolean);
-  const ok = r.results.filter(
-    (p) =>
-      !p.premium &&
-      !p.plus &&
-      /^https:\/\/images\.unsplash\.com\/photo-/.test(p.urls.raw) &&
-      p.width >= 1600 &&
-      p.width > p.height &&
-      wanted.some((w) => ` ${textOf(p)} `.includes(` ${w} `))
-  );
-  return ok.sort((a, b) => b.likes - a.likes)[0] ?? null;
-}
-
-function toPhoto(p: UnsplashPhoto): Photo {
+/** A Photo if the file is landscape (1.2–2.6 : 1), ≥ 1280 px wide and freely licensed. */
+function toPhoto(info: ImageInfo | undefined): Photo | null {
+  // Only resized thumbnails ("…/1920px-…"): an original can be many MB on a small card.
+  if (!info?.thumburl || !/\/\d+px-[^/]+$/.test(info.thumburl)) return null;
+  const ratio = info.width / info.height;
+  const m = info.extmetadata ?? {};
+  const license = stripHtml(m.LicenseShortName?.value ?? "");
+  if (info.width < 1280 || ratio < 1.2 || ratio > 2.6 || !FREE.test(license)) return null;
+  const artist = m.Artist?.value ?? "";
   return {
-    id: /images\.unsplash\.com\/photo-([\w-]+)/.exec(p.urls.raw)![1]!,
-    author: p.user.name,
-    authorUrl: `${p.user.links.html}?${UTM}`,
-    pageUrl: `${p.links.html}?${UTM}`,
+    source: "wikimedia",
+    src: info.thumburl,
+    author: stripHtml(artist).slice(0, 80) || null,
+    authorUrl: firstHref(artist),
+    license,
+    licenseUrl: m.LicenseUrl?.value || null,
+    pageUrl: info.descriptionurl,
   };
 }
 
-/** Unsplash API guideline: register a download when a photo is used. */
-const trackDownload = (p: UnsplashPhoto) => api(p.links.download_location);
+type FilePage = { title: string; imageinfo?: ImageInfo[]; coordinates?: { lat: number; lon: number }[] };
 
-const needs = (existing: Photo | undefined, key: string) => (only ? only.has(key) : force || !existing?.author);
+/** The first usable file from a list of Commons file names (the Wikidata item's images). */
+async function pickFile(files: string[]): Promise<Photo | null> {
+  for (const file of files) {
+    const r = await api<{ query: { pages: FilePage[] } }>(COMMONS, {
+      action: "query",
+      titles: `File:${file}`,
+      prop: "imageinfo",
+      iiprop: "url|size|extmetadata",
+      iiurlwidth: "1920",
+    });
+    const photo = toPhoto(r.query.pages[0]?.imageinfo?.[0]);
+    if (photo) return photo;
+  }
+  return null;
+}
+
+/**
+ * Fallback when the item's own image doesn't fit: search Commons for the city's skyline /
+ * panorama photos and accept only a file whose own coordinates are within MAX_KM of the city.
+ */
+async function searchCommons(city: City): Promise<Photo | null> {
+  for (const q of [`${city.name} skyline`, `${city.name} panorama`, `${city.name} cityscape`]) {
+    const r = await api<{ query?: { pages?: FilePage[] } }>(COMMONS, {
+      action: "query",
+      generator: "search",
+      gsrsearch: `${q} filetype:bitmap`,
+      gsrnamespace: "6",
+      gsrlimit: "20",
+      prop: "imageinfo|coordinates",
+      iiprop: "url|size|extmetadata",
+      iiurlwidth: "1920",
+      colimit: "max",
+    });
+    for (const page of r.query?.pages ?? []) {
+      const at = page.coordinates?.[0];
+      if (!at || km({ lat: at.lat, lng: at.lon }, city) > MAX_KM) continue;
+      const photo = toPhoto(page.imageinfo?.[0]);
+      if (photo) return photo;
+    }
+  }
+  return null;
+}
+
+const needs = (key: string, existing: Photo | undefined) => (only ? only.has(key) : force || existing?.source !== "wikimedia");
 
 async function main() {
-  const cities = { ...CITY_PHOTOS };
-  const countries = { ...COUNTRY_PHOTOS };
+  const cities: Record<string, Photo> = { ...CITY_PHOTOS };
+  const countries: Record<string, Photo> = { ...COUNTRY_PHOTOS };
   const missing: string[] = [];
-  let stoppedEarly = false;
+  let done = 0;
+  const save = () => writePhotos(cities, countries);
 
   for (const city of CITIES) {
-    if (!needs(cities[city.slug], city.slug)) continue;
-    const country = COUNTRIES.find((c) => c.code === city.country)!;
-    const names = [city.name, city.az, city.slug.replace(/-/g, " ")];
-    const found = (await pick(`${city.name} ${country.name} city skyline`, names)) ?? (await pick(`${city.name} architecture`, names));
-    if (remaining < 3) {
-      stoppedEarly = true;
-      break;
-    }
-    if (found) {
-      cities[city.slug] = toPhoto(found);
-      await trackDownload(found);
-      console.log(`✓ ${city.slug.padEnd(18)} ${found.user.name}`);
-    } else {
-      delete cities[city.slug]; // an unverified older pick is not kept when forced
-      missing.push(city.slug);
-      console.log(`– ${city.slug.padEnd(18)} no photo that names the city → gradient`);
-    }
-  }
-
-  if (!stoppedEarly) {
-    for (const country of COUNTRIES) {
-      if (!needs(countries[country.code], country.code)) continue;
-      const found = await pick(`${country.name} landscape`, [country.name]);
-      if (remaining < 3) {
-        stoppedEarly = true;
-        break;
+    if (!needs(city.slug, cities[city.slug])) continue;
+    try {
+      const claims = await cityItem(city);
+      const photo = (claims ? await pickFile(filesOf(claims)) : null) ?? (await searchCommons(city));
+      if (photo) {
+        cities[city.slug] = photo;
+        console.log(`✓ ${city.slug.padEnd(18)} ${photo.license} · ${photo.author ?? "unknown author"}`);
+      } else {
+        missing.push(city.slug);
+        console.log(`– ${city.slug.padEnd(18)} no suitable photo${cities[city.slug] ? " (keeping the existing one)" : " → country photo / gradient"}`);
       }
-      if (found) {
-        countries[country.code] = toPhoto(found);
-        await trackDownload(found);
-        console.log(`✓ ${country.code.padEnd(18)} ${found.user.name}`);
-      } else console.log(`– ${country.code.padEnd(18)} no matching photo`);
+    } catch (e) {
+      console.log(`! ${city.slug.padEnd(18)} ${e instanceof Error ? e.message : e} (will retry next run)`);
     }
+    if (++done % 10 === 0) await save();
   }
 
-  await writePhotos(cities, countries);
-  console.log(`\nWrote lib/geo/photos.ts: ${Object.keys(cities).length} cities, ${Object.keys(countries).length} countries.`);
-  if (missing.length) console.log(`Gradient covers (no verified photo): ${missing.join(", ")}`);
-  if (stoppedEarly) console.log("Stopped: Unsplash rate limit is nearly used up. Run the script again in an hour to continue.");
+  for (const c of COUNTRIES) {
+    if (!needs(c.code, countries[c.code])) continue;
+    try {
+      const claims = await countryItem(c.code, c.name);
+      const photo = claims ? await pickFile(filesOf(claims)) : null;
+      if (photo) {
+        countries[c.code] = photo;
+        console.log(`✓ ${c.code.padEnd(18)} ${photo.license} · ${photo.author ?? "unknown author"}`);
+      } else console.log(`– ${c.code.padEnd(18)} no suitable photo`);
+    } catch (e) {
+      console.log(`! ${c.code.padEnd(18)} ${e instanceof Error ? e.message : e} (will retry next run)`);
+    }
+    if (++done % 10 === 0) await save();
+  }
+
+  await save();
+  const wm = Object.values(cities).filter((p) => p.source === "wikimedia").length;
+  console.log(`\nWrote lib/geo/photos.ts: ${Object.keys(cities).length} cities (${wm} Wikimedia), ${Object.keys(countries).length} countries.`);
+  if (missing.length) console.log(`No suitable photo (${missing.length}): ${missing.join(", ")}`);
 }
 
 const entry = (k: string, p: Photo) => `  ${JSON.stringify(k)}: ${JSON.stringify(p).replace(/"(\w+)":/g, "$1: ")},`;
 
 async function writePhotos(cities: Record<string, Photo>, countries: Record<string, Photo>) {
-  const file = path.join(process.cwd(), "lib/geo/photos.ts");
-  const sorted = (o: Record<string, Photo>) => Object.keys(o).sort().map((k) => entry(k, o[k]!)).join("\n");
+  const sorted = (o: Record<string, Photo>) =>
+    Object.keys(o)
+      .sort()
+      .map((k) => entry(k, o[k]!))
+      .join("\n");
   await writeFile(
-    file,
+    path.join(process.cwd(), "lib/geo/photos.ts"),
     `/**
- * One landscape photo per city (and a fallback per country), from Unsplash.
+ * One landscape photo per city (and a fallback per country), with attribution.
  *
- * GENERATED by \`npm run geo:photos\` (scripts/fetch-city-images.ts), then committed.
+ * GENERATED by \`npm run geo:photos\` (scripts/fetch-city-images.ts, Wikidata + Wikimedia Commons), then committed.
  * \`npm run geo:check-photos\` verifies every URL still answers 200.
- *
- * Entries without an author are older picks from before the script existed; the next
- * run replaces them with properly attributed photos.
  */
-export interface Photo {
-  /** The "photo-…" token of an images.unsplash.com URL. */
-  id: string;
-  author: string | null;
-  /** Photographer profile (with Unsplash referral params). */
-  authorUrl: string | null;
-  /** The photo's page on Unsplash (with referral params). */
-  pageUrl: string | null;
-}
+import type { Photo } from "./photo";
+
+export type { Photo };
 
 export const CITY_PHOTOS: Record<string, Photo> = {
 ${sorted(cities)}

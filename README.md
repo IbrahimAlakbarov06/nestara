@@ -23,6 +23,11 @@ See `.env.example`. Locally they come from Vercel: `vercel link && vercel env pu
 | `DATABASE_URL_UNPOOLED` | `db:migrate`, `db:studio` | Neon **direct** connection (DDL) |
 | `BETTER_AUTH_SECRET` | auth | `openssl rand -base64 32`, different per environment |
 | `BETTER_AUTH_URL` | auth | `http://localhost:3000` locally, `https://nestara-seven.vercel.app` in production. Not set on Preview — derived from `VERCEL_URL` |
+| `RESEND_API_KEY` | password-reset emails | Optional. Without it, development prints emails (with the link) to the server console; production logs a configuration error and sends nothing |
+| `EMAIL_FROM` | password-reset emails | Sender on a domain verified in Resend, e.g. `Nestara <hello@yourdomain.com>`. Default `Nestara <onboarding@resend.dev>` only delivers to your own Resend address |
+| `SHOW_DEMO_DATA` | everywhere | `true` (default) or `false`. `false` hides seeded demo students, groups and posts everywhere. Read per request — no rebuild needed |
+| `UNSPLASH_ACCESS_KEY` | `npm run geo:photos` only | Not needed at runtime |
+| `TEST_DATABASE_URL` | `npm run test:e2e` only | In **`.env.test.local`** (not `.env.local`, which `vercel env pull` overwrites). A separate Neon branch |
 
 The app fails fast with a readable list if one is missing (`lib/env.ts`).
 
@@ -48,9 +53,26 @@ npm run dev                  # http://localhost:3000
 | `db:migrate` | Apply pending migrations using `DATABASE_URL_UNPOOLED` |
 | `db:seed` | Insert demo data from `lib/data/seed/*` — safe to re-run, never touches real users |
 | `db:studio` | Drizzle Studio |
-| `auth:generate` | Regenerate `lib/db/auth-schema.ts` with the Better Auth CLI after changing auth plugins |
+| `auth:generate` | Regenerate `lib/db/auth-schema.ts` with the Better Auth CLI after changing auth plugins/fields (keep the 2-line header) |
+| `test:e2e` | Playwright end-to-end tests (see below) |
+| `geo:photos` | Pick one Unsplash photo per city/country and write `lib/geo/photos.ts` (needs `UNSPLASH_ACCESS_KEY`; resumable within the 50 req/h demo limit) |
+| `geo:check-photos` | Check every stored city/country photo URL answers 200 |
 
 Never use `drizzle-kit push` against production — always generate + commit + migrate.
+
+## End-to-end tests
+```bash
+echo 'TEST_DATABASE_URL="postgresql://…e2e branch…"' > .env.test.local   # once
+npx playwright install chromium                                          # once
+npm run test:e2e
+```
+- Builds into `.next-e2e` and starts on <http://localhost:3100>, so it never clashes with `npm run dev`.
+- **Never touches production:** `tests/e2e/env.ts` refuses the production endpoint and any URL equal to
+  `DATABASE_URL`. Every run **resets** the test branch (drops the schema, runs all migrations, seeds).
+- Emails are written to `.e2e-outbox/` instead of being sent; rate limits are off. Both switches
+  (`E2E=1`) are ignored on Vercel.
+- Specs: onboarding & visibility, mobile onboarding, gender, password reset, places/photos/dropdowns,
+  study groups, demo-data flag, console errors.
 
 ## Deploy
 Pushing to `main` auto-deploys on Vercel. Migrations are **not** run inside `next build` (a failed or
@@ -65,12 +87,15 @@ vercel inspect <deployment-url> --logs   # watch the build
 ## Structure
 ```
 app/
-  (pages)                 / · /explore · /roommates · /profile/[id] · /study-buddy · /community · /about
+  (pages)                 / · /explore · /roommates · /profile/[id] · /community · /about
+  study-buddy             discover / my groups / partners (filters in the URL); new; [id] (group page); [id]/edit
   login, register         email + password auth (split layout)
-  onboarding, account     profile wizard; edit profile, requests, password, delete account
+  forgot-password, reset-password   password reset (Better Auth + Resend)
+  onboarding, account     profile wizard (required basics + optional extras); edit profile, requests, password, delete
   messages                inbox (polls every ~4s)
   api/auth/[...all]       Better Auth handler
-proxy.ts                  route guard: /messages, /onboarding, /account need a session; signed-in users skip /login
+proxy.ts                  route guard: /messages, /onboarding, /account, /study-buddy/new need a session;
+                          signed-in users without the basics go to /onboarding; signed-in users skip /login
 components/
   auth/                   forms, fields + strength meter, AuthPrompt + useRequireAuth(), useServerAction(), banner
   profile/                onboarding wizard, account page, shared profile fields
@@ -79,24 +104,43 @@ lib/
   db/                     drizzle client, auth-schema (generated), app-schema, schema entry
   auth.ts, auth-client.ts Better Auth server / browser
   session.ts              getSession(), requireUser()
-  queries/                server-side reads (students, viewer state, community, groups, inbox)
-  actions/                Server Actions (Zod → requireViewer → authorization → DB)
-  validation/             shared Zod schemas (auth, profile)
+  queries/                server-side reads (students, viewer state, community, study groups, inbox)
+  actions/                Server Actions (Zod → requireMember/requireViewer → authorization → DB)
+  validation/             shared Zod schemas (auth, profile, study)
+  geo/                    countries, cities (EN/AZ, coordinates, universities), photos (generated) + lookups
+  email/                  Resend sender + branded templates
+  demo.ts                 SHOW_DEMO_DATA (+ demoFilter for queries)
+  completeness.ts         profile-completeness meter
+  ics.ts                  "Add to calendar" files
   store.tsx               per-request Zustand store: viewer, connection states, unread count
   data/content.ts         static product config (destinations, community groups, topics)
   data/seed/              demo data used only by scripts/seed.ts
   i18n.tsx                EN / AZ dictionaries
 drizzle/                  committed SQL migrations
-scripts/seed.ts           idempotent demo seed
+scripts/                  seed.ts (idempotent demo seed), fetch-city-images.ts, check-images.ts
+tests/e2e/                Playwright specs + global setup (test branch reset)
 ```
 
 ## How it behaves
 - **Accounts:** register with email + password + confirmation; the display name is derived from the email and
   editable in onboarding. Login errors are always the generic "Invalid email or password". Sign-up, sign-in,
   password change and account deletion are rate-limited (stored in Postgres so it works on serverless).
+- **Onboarding:** two required steps (name, gender, home city/country, destination country/city, university,
+  arrival month) and optional ones (interests & bio, roommate preferences, study goals) with "Skip for now".
+  A profile is listed in Explore as soon as the basics are saved; Roommates / Study partners also need that
+  section. Without the basics, protected pages and social actions send you to `/onboarding`.
+- **Places:** country → city → university comboboxes from `lib/geo` (44 countries, ~200 cities); anything
+  missing can be typed. Covers: the city's photo → the country's → a gradient with the name — never another
+  city's photo.
+- **Password reset:** `/forgot-password` always gives the same answer (rate-limited); the emailed link works
+  once for 1 hour and signs out every session. Emails go out in the user's UI language (`user.locale`).
+- **Study groups:** create (owner), join / request (private), leave, capacity limit, sessions (viewer's time
+  zone, .ics), members-only chat and meeting link; owner edits, manages sessions and members, transfers
+  ownership or deletes.
 - **Guests** can browse everything. Connect / Message / Join / Like / Comment / Post open the auth prompt and
   return to the same page after signing up or logging in.
-- **Demo students** (seeded profiles without an account) accept connection requests after ~3 seconds and
+- **Demo data** (`is_demo` on profiles, groups, posts) is listed after real users and hidden everywhere when
+  `SHOW_DEMO_DATA=false`. **Demo students** accept connection requests after ~3 seconds and
   reply to messages — implemented without timers: the accept happens on the next read, and replies are stored
   with a slightly future timestamp that polling reveals.
 - **Real users** must accept requests (navbar badge, `/account#requests`). Only accepted connections can message.
@@ -104,8 +148,8 @@ scripts/seed.ts           idempotent demo seed
   conversations.
 
 ## Later
-Email verification, password reset and social login plug into `lib/auth.ts` (`emailVerification`,
-`sendResetPassword`, `socialProviders`) — the forms have marked spots for the extra links/buttons.
+Email verification and social login plug into `lib/auth.ts` (`emailVerification`, `socialProviders`).
+Profile photos need upload storage (e.g. Vercel Blob).
 
 ## Design tokens
 Defined in `app/globals.css` (`:root` + `@theme`): deep navy base `#05071a`, lavender `#c4b5fd`,

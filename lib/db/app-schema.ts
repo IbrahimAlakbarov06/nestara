@@ -77,8 +77,6 @@ export const studentProfile = pgTable(
     examSchedule: text("exam_schedule").$type<Schedule>(),
     examMode: text("exam_mode").$type<StudyMode>(),
 
-    /** @deprecated Replaced by basicsCompletedAt. Still read by the deployed build; drop after the next deploy. */
-    onboardedAt: timestamp("onboarded_at", { withTimezone: true }),
     /** Set once the required basics are saved. Profiles are only listed from then on. */
     basicsCompletedAt: timestamp("basics_completed_at", { withTimezone: true }),
     /** Set while every optional section is filled in too; cleared when one is removed. */
@@ -95,7 +93,6 @@ export const studentProfile = pgTable(
     index("student_profile_dest_city_idx").on(t.destCity),
     index("student_profile_university_idx").on(t.university),
     index("student_profile_arrival_idx").on(t.arrival),
-    index("student_profile_onboarded_idx").on(t.onboardedAt),
     index("student_profile_basics_idx").on(t.basicsCompletedAt),
   ]
 );
@@ -155,10 +152,6 @@ export const studyGroup = pgTable(
     hostId: text("host_id")
       .notNull()
       .references(() => studentProfile.id, { onDelete: "cascade" }),
-    /** @deprecated Fake seeded headcount; now 0 (real members only). Drop after the next deploy. */
-    baseMembers: integer("base_members").notNull().default(0),
-    /** @deprecated Replaced by study_session. Drop after the next deploy. */
-    nextSession: text("next_session").notNull().default(""),
     createdAt: createdAt(),
     updatedAt: timestamp("updated_at", { withTimezone: true })
       .defaultNow()

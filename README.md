@@ -55,6 +55,7 @@ npm run dev                  # http://localhost:3000
 | `db:studio` | Drizzle Studio |
 | `auth:generate` | Regenerate `lib/db/auth-schema.ts` with the Better Auth CLI after changing auth plugins/fields (keep the 2-line header) |
 | `test:e2e` | Playwright end-to-end tests (see below) |
+| `test:smoke` | Read-only smoke test of the deployed site (default production; `SMOKE_URL=` for a preview). Never writes |
 | `geo:photos` | Pick one Unsplash photo per city/country and write `lib/geo/photos.ts` (needs `UNSPLASH_ACCESS_KEY`; resumable within the 50 req/h demo limit) |
 | `geo:check-photos` | Check every stored city/country photo URL answers 200 |
 

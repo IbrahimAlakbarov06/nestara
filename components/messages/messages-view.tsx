@@ -15,7 +15,6 @@ import { chatTime, cn } from "@/lib/utils";
 import type { Conversation, Message, Student } from "@/lib/types";
 
 const POLL_MS = 4000;
-const TYPING_DELAY_MS = 700;
 
 export function MessagesView({
   initialConversations,
@@ -35,7 +34,6 @@ export function MessagesView({
   const [activeId, setActiveId] = useState<string | null>(
     initialActiveId && initialConversations.some((c) => c.id === initialActiveId) ? initialActiveId : null
   );
-  const [typing, setTyping] = useState<string | null>(null);
   const [q, setQ] = useState("");
   const [text, setText] = useState("");
   const scroller = useRef<HTMLDivElement>(null);
@@ -63,13 +61,7 @@ export function MessagesView({
       })
     );
     setUnread(r.data.unread);
-    setTyping((ty) => {
-      if (!ty) return ty;
-      const c = r.data.conversations.find((x) => x.id === ty);
-      const last = c?.messages[c.messages.length - 1];
-      return last && last.senderId !== me ? null : ty; // the reply arrived
-    });
-  }, [setUnread, me]);
+  }, [setUnread]);
 
   // Poll the inbox every ~4s while the tab is visible; also mark the open thread read.
   useEffect(() => {
@@ -91,7 +83,7 @@ export function MessagesView({
 
   useEffect(() => {
     scroller.current?.scrollTo({ top: scroller.current.scrollHeight, behavior: "smooth" });
-  }, [active?.messages.length, typing, activeId]);
+  }, [active?.messages.length, activeId]);
 
   const select = (id: string | null) => {
     setActiveId(id);
@@ -120,13 +112,6 @@ export function MessagesView({
       return;
     }
     patch((ms) => ms.map((m) => (m.id === temp.id ? r.message : m)));
-    if (r.replyAt) {
-      // Demo student: show "typing…" until their reply becomes visible, then fetch it.
-      const wait = Math.max(0, new Date(r.replyAt).getTime() - Date.now());
-      setTimeout(() => setTyping(convId), Math.min(TYPING_DELAY_MS, wait));
-      setTimeout(poll, wait + 150);
-      setTimeout(() => setTyping((ty) => (ty === convId ? null : ty)), wait + 6000);
-    }
   };
 
   return (
@@ -163,9 +148,7 @@ export function MessagesView({
                       </span>
                       <span className="mt-0.5 flex items-center justify-between gap-2">
                         <span className={cn("truncate text-[12.5px]", c.unread ? "text-foreground" : "text-muted-2")}>
-                          {typing === c.id ? (
-                            <i className="text-lavender">{t.messages.typing}</i>
-                          ) : last ? (
+                          {last ? (
                             `${last.senderId === me ? t.common.youPrefix : ""}${last.text}`
                           ) : (
                             t.messages.say
@@ -179,8 +162,8 @@ export function MessagesView({
               );
             })}
             {conversations.length === 0 && (
-              <li className="px-3 py-10 text-center text-sm text-muted">
-                {t.messages.empty}
+              <li className="px-3 py-10 text-center text-sm text-muted" data-testid="messages-empty">
+                {t.messages.noConversations}
                 <div className="mt-4">
                   <Button asChild size="sm" variant="secondary">
                     <Link href="/explore">{t.nav.explore}</Link>
@@ -258,15 +241,6 @@ export function MessagesView({
                       </motion.div>
                     );
                   })}
-                  {typing === active.id && (
-                    <motion.div key="typing" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} className="flex">
-                      <div className="flex gap-1 rounded-3xl rounded-bl-lg bg-white/[0.07] px-4 py-3.5">
-                        {[0, 1, 2].map((i) => (
-                          <motion.span key={i} className="size-1.5 rounded-full bg-lavender" animate={{ y: [0, -4, 0], opacity: [0.4, 1, 0.4] }} transition={{ duration: 0.9, repeat: Infinity, delay: i * 0.15 }} />
-                        ))}
-                      </div>
-                    </motion.div>
-                  )}
                 </AnimatePresence>
               </div>
 

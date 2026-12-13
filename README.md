@@ -25,14 +25,13 @@ See `.env.example`. Locally they come from Vercel: `vercel link && vercel env pu
 | `BETTER_AUTH_URL` | auth | `http://localhost:3000` locally, `https://nestara-seven.vercel.app` in production. Not set on Preview — derived from `VERCEL_URL` |
 | `RESEND_API_KEY` | password-reset emails | Optional. Without it, development prints emails (with the link) to the server console; production logs a configuration error and sends nothing |
 | `EMAIL_FROM` | password-reset emails | Sender on a domain verified in Resend, e.g. `Nestara <hello@yourdomain.com>`. Default `Nestara <onboarding@resend.dev>` only delivers to your own Resend address |
-| `SHOW_DEMO_DATA` | everywhere | `true` (default) or `false`. `false` hides seeded demo students, groups and posts everywhere. Read per request — no rebuild needed |
 | `UNSPLASH_ACCESS_KEY` | `npm run geo:photos` only | Not needed at runtime |
 | `TEST_DATABASE_URL` | `npm run test:e2e` only | In **`.env.test.local`** (not `.env.local`, which `vercel env pull` overwrites). A separate Neon branch |
 
 The app fails fast with a readable list if one is missing (`lib/env.ts`).
 
 > ⚠️ Development, Preview and Production currently share **one** Neon database. Anything you do locally
-> (sign-ups, posts, seeding) lands in production data. Use a Neon branch for Development/Preview to separate them.
+> (sign-ups, posts) lands in production data. Use a Neon branch for Development/Preview to separate them.
 
 ## Local setup
 ```bash
@@ -40,7 +39,6 @@ npm install
 vercel link                  # once
 vercel env pull .env.local   # DATABASE_URL, DATABASE_URL_UNPOOLED, BETTER_AUTH_*
 npm run db:migrate           # apply drizzle/*.sql
-npm run db:seed              # demo students, study groups, posts (idempotent)
 npm run dev                  # http://localhost:3000
 ```
 
@@ -51,7 +49,7 @@ npm run dev                  # http://localhost:3000
 | `typecheck` | `tsc --noEmit` |
 | `db:generate` | Generate a new SQL migration from `lib/db/*.ts` into `drizzle/` (commit it) |
 | `db:migrate` | Apply pending migrations using `DATABASE_URL_UNPOOLED` |
-| `db:seed` | Insert demo data from `lib/data/seed/*` — safe to re-run, never touches real users |
+| `db:purge-demo` | One-off: delete the old seeded demo rows (`is_demo`). Dry run by default (counts, rolled back); `--target e2e\|production`, `--apply`, and `--confirm-production` for production |
 | `db:studio` | Drizzle Studio |
 | `auth:generate` | Regenerate `lib/db/auth-schema.ts` with the Better Auth CLI after changing auth plugins/fields (keep the 2-line header) |
 | `test:e2e` | Playwright end-to-end tests (see below) |
@@ -69,11 +67,11 @@ npm run test:e2e
 ```
 - Builds into `.next-e2e` and starts on <http://localhost:3100>, so it never clashes with `npm run dev`.
 - **Never touches production:** `tests/e2e/env.ts` refuses the production endpoint and any URL equal to
-  `DATABASE_URL`. Every run **resets** the test branch (drops the schema, runs all migrations, seeds).
+  `DATABASE_URL`. Every run **resets** the test branch (drops the schema, runs all migrations). There is no seed: every spec creates its own users and data.
 - Emails are written to `.e2e-outbox/` instead of being sent; rate limits are off. Both switches
   (`E2E=1`) are ignored on Vercel.
 - Specs: onboarding & visibility, mobile onboarding, gender, password reset, places/photos/dropdowns,
-  study groups, demo-data flag, console errors.
+  study groups, console errors; `00-real-data` runs first on the empty database (empty states, no mock people or numbers).
 
 ## Deploy
 Pushing to `main` auto-deploys on Vercel. Migrations are **not** run inside `next build` (a failed or
@@ -110,15 +108,14 @@ lib/
   validation/             shared Zod schemas (auth, profile, study)
   geo/                    countries, cities (EN/AZ, coordinates, universities), photos (generated) + lookups
   email/                  Resend sender + branded templates
-  demo.ts                 SHOW_DEMO_DATA (+ demoFilter for queries)
+  match.ts                roommate compatibility (real answers, no randomness)
   completeness.ts         profile-completeness meter
   ics.ts                  "Add to calendar" files
   store.tsx               per-request Zustand store: viewer, connection states, unread count
   data/content.ts         static product config (destinations, community groups, topics)
-  data/seed/              demo data used only by scripts/seed.ts
   i18n.tsx                EN / AZ dictionaries
 drizzle/                  committed SQL migrations
-scripts/                  seed.ts (idempotent demo seed), fetch-city-images.ts, check-images.ts
+scripts/                  purge-demo.ts (one-off), fetch-city-images.ts, check-images.ts
 tests/e2e/                Playwright specs + global setup (test branch reset)
 ```
 
@@ -140,10 +137,10 @@ tests/e2e/                Playwright specs + global setup (test branch reset)
   ownership or deletes.
 - **Guests** can browse everything. Connect / Message / Join / Like / Comment / Post open the auth prompt and
   return to the same page after signing up or logging in.
-- **Demo data** (`is_demo` on profiles, groups, posts) is listed after real users and hidden everywhere when
-  `SHOW_DEMO_DATA=false`. **Demo students** accept connection requests after ~3 seconds and
-  reply to messages — implemented without timers: the accept happens on the next read, and replies are stored
-  with a slightly future timestamp that polling reveals.
+- **No mock data:** every person, count and match on the site is real. Public counters are hidden below 10
+  (`publicCount` in `lib/queries/landing.ts`) instead of being padded; with no real profile to show, cards
+  become illustrative (no name, photo or numbers). Destinations and the arrivals board fall back to dataset
+  cities without numbers. Every list has an empty state.
 - **Real users** must accept requests (navbar badge, `/account#requests`). Only accepted connections can message.
 - Deleting an account removes the user, profile, connections, posts, likes, comments, memberships and their
   conversations.

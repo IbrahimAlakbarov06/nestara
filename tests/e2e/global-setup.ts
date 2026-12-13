@@ -4,14 +4,15 @@ import { Pool } from "@neondatabase/serverless";
 import { OUTBOX, testDatabaseUrl } from "./env";
 
 /**
- * Rebuild the e2e database from scratch on every run: empty schema → all migrations → demo seed.
+ * Rebuild the e2e database from scratch on every run: empty schema → all migrations. No seed:
+ * every test creates its own users and data.
  * This exercises the real migrations and keeps runs independent of each other.
  * testDatabaseUrl() has already refused production before anything here runs.
  */
 export default async function globalSetup() {
   const url = testDatabaseUrl();
   const host = new URL(url).hostname.split(".")[0];
-  console.log(`[e2e] database: ${host} (reset → migrate → seed)`);
+  console.log(`[e2e] database: ${host} (reset → migrate)`);
 
   const pool = new Pool({ connectionString: url });
   try {
@@ -26,5 +27,4 @@ export default async function globalSetup() {
 
   const env = { ...process.env, DATABASE_URL: url, DATABASE_URL_UNPOOLED: url };
   execSync("npx drizzle-kit migrate", { env, stdio: "pipe" });
-  execSync("npx tsx --env-file=.env.local scripts/seed.ts", { env, stdio: "pipe" });
 }

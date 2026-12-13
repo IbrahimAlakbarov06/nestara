@@ -3,7 +3,6 @@
 import { and, eq, isNotNull, or } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/lib/db";
-import { demoFilter } from "@/lib/demo";
 import { connection, studentProfile } from "@/lib/db/schema";
 import { getConnectionMap, requireMember } from "@/lib/queries/viewer";
 import type { ConnectionState } from "@/lib/types";
@@ -11,17 +10,17 @@ import { fail, ok, run, type ActionResult } from "./result";
 
 const idSchema = z.string().min(1).max(64);
 
-/** Send a connection request. Seeded demo students auto-accept a few seconds later. */
-export async function sendConnectionRequest(profileId: string): Promise<ActionResult<{ state: ConnectionState; demo: boolean }>> {
-  return run<{ state: ConnectionState; demo: boolean }>(async () => {
+/** Send a connection request. */
+export async function sendConnectionRequest(profileId: string): Promise<ActionResult<{ state: ConnectionState }>> {
+  return run<{ state: ConnectionState }>(async () => {
     const viewer = await requireMember();
     const target = idSchema.safeParse(profileId);
     if (!target.success || target.data === viewer.profileId) return fail("invalid");
 
     const [other] = await db
-      .select({ id: studentProfile.id, isDemo: studentProfile.isDemo })
+      .select({ id: studentProfile.id })
       .from(studentProfile)
-      .where(and(eq(studentProfile.id, target.data), isNotNull(studentProfile.basicsCompletedAt), await demoFilter(studentProfile.isDemo)))
+      .where(and(eq(studentProfile.id, target.data), isNotNull(studentProfile.basicsCompletedAt)))
       .limit(1);
     if (!other) return fail("notFound");
 
@@ -33,11 +32,11 @@ export async function sendConnectionRequest(profileId: string): Promise<ActionRe
     const [existing] = await db.select().from(connection).where(pair).limit(1);
 
     if (existing) {
-      if (existing.status === "accepted") return ok({ state: "connected", demo: other.isDemo });
+      if (existing.status === "accepted") return ok({ state: "connected" });
       // They already asked me → connecting means accepting.
       if (existing.requesterId === other.id && existing.status === "pending") {
         await db.update(connection).set({ status: "accepted", respondedAt: new Date() }).where(eq(connection.id, existing.id));
-        return ok({ state: "connected", demo: other.isDemo });
+        return ok({ state: "connected" });
       }
       // I declined them earlier → flip it into a fresh request from me.
       if (existing.requesterId === other.id && existing.status === "declined") {
@@ -46,11 +45,11 @@ export async function sendConnectionRequest(profileId: string): Promise<ActionRe
           .set({ requesterId: me, addresseeId: other.id, status: "pending", createdAt: new Date(), respondedAt: null })
           .where(eq(connection.id, existing.id));
       }
-      return ok({ state: "pending", demo: other.isDemo });
+      return ok({ state: "pending" });
     }
 
     await db.insert(connection).values({ requesterId: me, addresseeId: other.id }).onConflictDoNothing();
-    return ok({ state: "pending", demo: other.isDemo });
+    return ok({ state: "pending" });
   });
 }
 
@@ -70,7 +69,7 @@ export async function respondToRequest(requesterProfileId: string, accept: boole
   });
 }
 
-/** Fresh connection map (also settles due demo auto-accepts). */
+/** Fresh connection map. */
 export async function syncConnections(): Promise<ActionResult<Record<string, ConnectionState>>> {
   return run(async () => {
     const viewer = await requireMember();

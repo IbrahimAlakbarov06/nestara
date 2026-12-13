@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { completeBasics, newUser, register, skipStep } from "./helpers";
+import { basicUser, createGroup, newUser } from "./helpers";
 
 /** §8 quality bar: no console errors or uncaught exceptions in the browser on the main pages. */
 function watch(page: Page) {
@@ -31,31 +31,30 @@ const PUBLIC = [
   "/roommates",
   "/study-buddy",
   "/study-buddy?tab=partners",
-  "/study-buddy/g-ielts-7",
   "/community",
   "/about",
-  "/profile/aylin-karimova",
   "/login",
   "/register",
   "/forgot-password",
   "/reset-password?error=INVALID_TOKEN",
 ];
 
-test("guest pages log no console errors", async ({ page }) => {
-  const errors = watch(page);
-  await visit(page, PUBLIC);
-  expect(errors).toEqual([]);
-});
+test.describe.configure({ mode: "serial" });
+
+/** A real profile and group made by the signed-in test, visited again as a guest. */
+const own: string[] = [];
 
 test("signed-in pages log no console errors", async ({ page }) => {
   const errors = watch(page);
   const U = newUser("console");
-  await register(page, U.email);
-  await completeBasics(page, { name: U.name });
-  await skipStep(page);
-  await skipStep(page);
-  await skipStep(page);
-  await page.waitForURL(/\/profile\//);
-  await visit(page, ["/account", "/messages", "/onboarding", "/study-buddy?tab=mine", "/study-buddy/new", "/explore", "/study-buddy/g-ielts-7"]);
+  own.push(await basicUser(page, U));
+  own.push(await createGroup(page, `Console check ${Date.now().toString(36)}`));
+  await visit(page, ["/account", "/messages", "/onboarding", "/study-buddy?tab=mine", "/study-buddy/new", "/explore", ...own]);
+  expect(errors).toEqual([]);
+});
+
+test("guest pages log no console errors", async ({ page }) => {
+  const errors = watch(page);
+  await visit(page, [...PUBLIC, ...own]);
   expect(errors).toEqual([]);
 });

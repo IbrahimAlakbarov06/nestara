@@ -1,19 +1,19 @@
 "use client";
 
 import { motion } from "motion/react";
-import { BadgeCheck, CalendarDays, GraduationCap, Plane } from "lucide-react";
 import { HeroMap } from "@/components/home/hero-map";
 import { EASE } from "@/components/shared/reveal";
 import { Avatar, SmartImage } from "@/components/shared/smart-image";
 import { tight } from "@/components/shared/tight";
 import { photoUrl } from "@/lib/geo";
 import { CITY_PHOTOS } from "@/lib/geo/photos";
-import { PORTRAITS } from "@/lib/images";
-import { useI18n } from "@/lib/i18n";
+import { fmt, useI18n } from "@/lib/i18n";
+import { ProfileTeaser } from "@/components/shared/profile-teaser";
+import type { PeopleTeaser } from "@/lib/queries/landing";
 
 /** Split layout for /login and /register: form on the left, cinematic city panel on the right (desktop). */
-export function AuthShell({ eyebrow, title, subtitle, children }: { eyebrow: string; title: string; subtitle: string; children: React.ReactNode }) {
-  const { t } = useI18n();
+export function AuthShell({ eyebrow, title, subtitle, people, children }: { eyebrow: string; title: string; subtitle: string; people: PeopleTeaser; children: React.ReactNode }) {
+  const { t, lang } = useI18n();
   return (
     <section className="relative overflow-hidden">
       <div aria-hidden className="pointer-events-none absolute inset-0">
@@ -67,31 +67,20 @@ export function AuthShell({ eyebrow, title, subtitle, children }: { eyebrow: str
             transition={{ duration: 1.2, delay: 0.6, ease: EASE }}
             className="glass glass-strong animate-float absolute right-8 top-10 w-[300px] rounded-3xl p-5"
           >
-            <div className="flex items-center gap-3">
-              <Avatar id={PORTRAITS.aylin} name="Aylin Karimova" className="size-12" />
-              <div className="min-w-0">
-                <p className="flex items-center gap-1.5 font-semibold">
-                  Aylin K. <BadgeCheck className="size-4 text-lavender" />
-                </p>
-                <p className="text-xs text-muted">Baku European Lyceum</p>
-              </div>
-            </div>
-            <div className="mt-4 space-y-2 text-[13px] text-muted">
-              <p className="flex items-center gap-2"><Plane className="size-3.5 text-orchid" /> Baku → <span className="text-foreground">Berlin</span></p>
-              <p className="flex items-center gap-2"><GraduationCap className="size-3.5 text-lavender" /> TU Berlin</p>
-              <p className="flex items-center gap-2"><CalendarDays className="size-3.5 text-lavender" /> {t.hero.cardArriving} Sep 2027</p>
-            </div>
+            <ProfileTeaser student={people.featured} tags={false} />
           </motion.div>
 
           <div className="absolute inset-x-8 bottom-8">
             <p className="eyebrow">✦ {t.auth.visualEyebrow}</p>
-            <p className="display mt-3 max-w-md text-[clamp(1.8rem,2.6vw,2.4rem)]">{tight(t.auth.visualTitle)}</p>
+            <p className="display mt-3 max-w-md text-[clamp(1.8rem,2.6vw,2.4rem)]">{tight(people.total ? fmt(t.auth.visualTitleCount, { n: people.total.toLocaleString(lang) }) : t.auth.visualTitle)}</p>
             <p className="mt-2 max-w-sm text-sm text-muted">{t.auth.visualCaption}</p>
-            <div className="mt-5 flex -space-x-2">
-              {(["murad", "zahra", "kenan", "nigar", "elena"] as const).map((k) => (
-                <Avatar key={k} id={PORTRAITS[k]} name={k} className="size-9 ring-[#151b45]" />
-              ))}
-            </div>
+            {people.faces.length > 0 && (
+              <div className="mt-5 flex -space-x-2">
+                {people.faces.slice(0, 5).map((f) => (
+                  <Avatar key={f.id} id={f.photo} name={f.name} className="size-9 ring-[#151b45]" />
+                ))}
+              </div>
+            )}
           </div>
         </motion.div>
       </div>

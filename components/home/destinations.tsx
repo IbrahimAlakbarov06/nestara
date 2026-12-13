@@ -9,13 +9,12 @@ import { CityCover } from "@/components/shared/city-cover";
 import { useI18n } from "@/lib/i18n";
 import { DESTINATION_NOTES } from "@/lib/data/content";
 import { cityLabel, countryLabel, findCity, flagOf } from "@/lib/geo";
-import type { DestinationStat } from "@/lib/queries/students";
+import type { DestinationCard } from "@/lib/queries/landing";
 import { useNestara } from "@/lib/store";
-import { euro } from "@/lib/utils";
 import { tight } from "@/components/shared/tight";
 
-/** Popular destinations, from real profile counts (lib/queries/students.ts → listDestinations). */
-export function Destinations({ items }: { items: DestinationStat[] }) {
+/** Where real users are going (counts from the public threshold), topped up with dataset cities without numbers. */
+export function Destinations({ items }: { items: DestinationCard[] }) {
   const { t, lang } = useI18n();
   const track = useRef<HTMLDivElement>(null);
   const [progress, setProgress] = useState(0);
@@ -89,9 +88,11 @@ export function Destinations({ items }: { items: DestinationStat[] }) {
               <span className="glass rounded-full px-3 py-1.5 font-mono text-[10.5px] uppercase tracking-[0.18em]">
                 {String(i + 1).padStart(2, "0")}
               </span>
-              <span className="glass flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[12px]">
-                <Users className="size-3.5 text-lavender" /> {d.students.toLocaleString(lang)}
-              </span>
+              {d.students !== null && (
+                <span className="glass flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[12px]">
+                  <Users className="size-3.5 text-lavender" /> {d.students.toLocaleString(lang)}
+                </span>
+              )}
             </div>
             <div className="absolute inset-x-0 bottom-0 z-10 p-5">
               <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-lavender/80">
@@ -101,16 +102,15 @@ export function Destinations({ items }: { items: DestinationStat[] }) {
               <p className="mt-1 line-clamp-1 text-[13.5px] text-white/65">{notes?.tagline ?? city?.universities.slice(0, 2).join(" · ")}</p>
               <div className="mt-4 flex items-center justify-between border-t border-white/10 pt-4">
                 <div>
-                  {notes ? (
-                    <>
-                      <p className="text-[11px] text-white/50">{t.destinations.rent}</p>
-                      <p className="font-semibold">{euro(notes.rent)}<span className="text-white/50">/mo</span></p>
-                    </>
-                  ) : (
+                  {d.students !== null ? (
                     <p className="text-[12px] text-white/60">
-                      {d.students} {t.destinations.students}
+                      {d.students.toLocaleString(lang)} {t.destinations.students}
                     </p>
-                  )}
+                  ) : city?.universities.length ? (
+                    <p className="text-[12px] text-white/60">
+                      {city.universities.length} {t.destinations.universities}
+                    </p>
+                  ) : null}
                 </div>
                 <span className="flex items-center gap-1.5 rounded-full bg-white/10 px-3.5 py-2 text-[13px] font-semibold backdrop-blur transition group-hover:bg-lavender group-hover:text-ink">
                   {t.destinations.discover} <ArrowUpRight className="size-4" />

@@ -15,8 +15,8 @@ import { useStudentLookup, useStudents } from "@/components/students/students-co
 import { useRequireAuth } from "@/components/auth/auth-prompt";
 import { useServerAction } from "@/components/auth/use-action";
 import { addComment, createPost, deleteComment, deletePost, togglePostLike } from "@/lib/actions/social";
-import { COMMUNITY_GROUPS, TOPICS } from "@/lib/data/content";
-import { useI18n } from "@/lib/i18n";
+import { COMMUNITY_CITY, COMMUNITY_GROUPS, TOPICS } from "@/lib/data/content";
+import { fmt, useI18n } from "@/lib/i18n";
 import { cityLabel } from "@/lib/geo";
 import { useViewer } from "@/lib/store";
 import { cn, formatMonth, timeAgo } from "@/lib/utils";
@@ -64,7 +64,8 @@ function useNow() {
   return now;
 }
 
-export function CommunityView({ initialPosts }: { initialPosts: Post[] }) {
+/** `members`: real listed students per group (null below the public threshold). */
+export function CommunityView({ initialPosts, members }: { initialPosts: Post[]; members: Record<string, number | null> }) {
   const { t, lang } = useI18n();
   const students = useStudents();
   const [posts, setPosts] = useState(initialPosts);
@@ -76,7 +77,7 @@ export function CommunityView({ initialPosts }: { initialPosts: Post[] }) {
     () =>
       students
         .filter((s) => s.arrival)
-        .sort((a, b) => Number(!!a.isDemo) - Number(!!b.isDemo) || a.arrival.localeCompare(b.arrival))
+        .sort((a, b) => a.arrival.localeCompare(b.arrival))
         .slice(0, 5),
     [students]
   );
@@ -93,7 +94,7 @@ export function CommunityView({ initialPosts }: { initialPosts: Post[] }) {
         <aside className="min-w-0 lg:sticky lg:top-[96px] lg:self-start">
           <p className="mb-3 px-1 font-mono text-[10px] uppercase tracking-[0.18em] text-muted-2">{t.community.groups}</p>
           <div className="no-scrollbar -mx-5 flex gap-2 overflow-x-auto px-5 lg:mx-0 lg:flex-col lg:px-0">
-            {[{ id: "all", name: t.community.allGroups, emoji: "🌍", members: COMMUNITY_GROUPS.reduce((n, g) => n + g.members, 0) }, ...COMMUNITY_GROUPS].map((g) => (
+            {[{ id: "all", name: t.community.allGroups, emoji: "🌍" }, ...COMMUNITY_GROUPS].map((g) => (
               <button
                 key={g.id}
                 onClick={() => setGroup(g.id)}
@@ -108,7 +109,9 @@ export function CommunityView({ initialPosts }: { initialPosts: Post[] }) {
                 <span className="relative grid size-9 place-items-center rounded-xl bg-white/[0.06] text-lg">{g.emoji}</span>
                 <span className="relative">
                   <span className="block whitespace-nowrap text-[13.5px] font-semibold">{g.name}</span>
-                  <span className="block text-[11px] text-muted-2">{g.members.toLocaleString()} {t.common.members}</span>
+                  {members[g.id] != null && (
+                    <span className="block text-[11px] text-muted-2">{members[g.id]!.toLocaleString(lang)} {t.common.members}</span>
+                  )}
                 </span>
               </button>
             ))}
@@ -141,7 +144,15 @@ export function CommunityView({ initialPosts }: { initialPosts: Post[] }) {
                 <PostCard key={p.id} p={p} topicLabel={topicLabel(p.topic)} update={update} />
               ))}
             </AnimatePresence>
-            {filtered.length === 0 && <div className="card rounded-[26px] px-6 py-14 text-center text-muted">{t.explore.empty}</div>}
+            {filtered.length === 0 && (
+              <div className="card rounded-[26px] px-6 py-14 text-center text-muted" data-testid="community-empty">
+                {posts.length > 0 && topic !== "all"
+                  ? t.explore.empty
+                  : COMMUNITY_CITY[group]
+                    ? fmt(t.community.emptyCity, { city: cityLabel(COMMUNITY_CITY[group]!.country, COMMUNITY_CITY[group]!.city, lang) })
+                    : t.community.emptyAll}
+              </div>
+            )}
           </motion.div>
         </div>
 
@@ -149,6 +160,7 @@ export function CommunityView({ initialPosts }: { initialPosts: Post[] }) {
         <aside className="hidden space-y-5 xl:sticky xl:top-[96px] xl:block xl:self-start">
           <div className="card rounded-[26px] p-5">
             <p className="flex items-center gap-2 font-semibold"><Sparkles className="size-4 text-lavender" /> {t.community.trending}</p>
+            {upcoming.length === 0 && <p className="mt-4 text-[13px] text-muted-2">{t.community.noArrivals}</p>}
             <ul className="mt-4 space-y-3.5">
               {upcoming.map((s) => (
                 <li key={s.id}>

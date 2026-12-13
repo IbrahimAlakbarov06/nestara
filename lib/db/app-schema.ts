@@ -32,9 +32,7 @@ const id = () => text("id").primaryKey().default(sql`gen_random_uuid()::text`);
 const createdAt = () => timestamp("created_at", { withTimezone: true }).defaultNow().notNull();
 
 /**
- * A student profile. 1:1 with `user` for real accounts; `user_id` is NULL for the
- * seeded demo students. Every social table points at profiles (not users) so
- * demo students can take part in connections, groups, posts and chats.
+ * A student profile, 1:1 with `user`. Every social table points at profiles (not users).
  */
 export const studentProfile = pgTable(
   "student_profile",
@@ -46,7 +44,7 @@ export const studentProfile = pgTable(
     name: text("name").notNull(),
     age: integer("age"),
     gender: text("gender").$type<Gender>(),
-    photo: text("photo"), // Unsplash id; NULL → gradient/initials fallback
+    photo: text("photo"), // image URL (or legacy Unsplash id); NULL → gradient/initials fallback
     fromCity: text("from_city"),
     fromCountry: text("from_country"),
     status: text("status"),
@@ -58,8 +56,6 @@ export const studentProfile = pgTable(
     bio: text("bio"),
     languages: text("languages").array().notNull().default(sql`'{}'::text[]`),
     verified: boolean("verified").notNull().default(false),
-    /** Seeded demo student (no account; auto-accepts and auto-replies). Hidden when SHOW_DEMO_DATA=false. */
-    isDemo: boolean("is_demo").notNull().default(false),
 
     // Roommate preferences (NULL budget = not looking)
     budget: integer("budget"),
@@ -147,8 +143,6 @@ export const studyGroup = pgTable(
     meetingLink: text("meeting_link"), // members only
     capacity: integer("capacity").notNull(),
     visibility: text("visibility").$type<(typeof groupVisibility)[number]>().notNull().default("public"),
-    /** Seeded demo group (owned by a demo profile). Hidden when SHOW_DEMO_DATA=false. */
-    isDemo: boolean("is_demo").notNull().default(false),
     hostId: text("host_id")
       .notNull()
       .references(() => studentProfile.id, { onDelete: "cascade" }),
@@ -214,9 +208,6 @@ export const post = pgTable(
     topic: text("topic").$type<Topic>().notNull(),
     title: text("title").notNull(),
     body: text("body").notNull(),
-    baseLikes: integer("base_likes").notNull().default(0),
-    /** Seeded demo post. Hidden when SHOW_DEMO_DATA=false. */
-    isDemo: boolean("is_demo").notNull().default(false),
     createdAt: createdAt(),
     updatedAt: timestamp("updated_at", { withTimezone: true })
       .defaultNow()
@@ -302,8 +293,6 @@ export const message = pgTable(
       .notNull()
       .references(() => studentProfile.id, { onDelete: "cascade" }),
     body: text("body").notNull(),
-    // Demo auto-replies are written with a created_at slightly in the future and only
-    // become visible once it passes — no timers needed on serverless.
     createdAt: createdAt(),
   },
   (t) => [index("message_conversation_created_idx").on(t.conversationId, t.createdAt)]

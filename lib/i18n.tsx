@@ -20,7 +20,8 @@ const en = {
     menu: "Menu",
   },
   hero: {
-    badge: "Fall 2027 intake · 2,400+ students already planning",
+    badge: "Fall 2027 intake · Plan your move with real students",
+    badgeCount: "Fall 2027 intake · {n} students already planning",
     title1: "Find Your People.",
     title2: "Find Your Place.",
     subtitle:
@@ -30,7 +31,19 @@ const en = {
     trust: "Free for students · Real people, real destinations · EN / AZ",
     cardArriving: "Arriving",
     match: "match",
-    arrivingThisWeek: "students heading to Warsaw this month",
+    headingTo: "students heading to {city}",
+    beFirst: "Be one of the first students here",
+    roommateMatch: "Roommate match",
+    matchHint: "Add your habits to see who fits you",
+    matchChips: ["Sleep", "Tidiness", "Smoking"],
+  },
+  teaser: {
+    name: "Your profile",
+    status: "Where you study now",
+    route: "Your city → your destination",
+    university: "Your university",
+    arrival: "your intake",
+    tags: ["Interests", "Languages", "Plans"],
   },
   statement: {
     eyebrow: "The hard part",
@@ -63,7 +76,7 @@ const en = {
     eyebrow: "Popular destinations",
     title: "Where students are heading.",
     students: "students",
-    rent: "avg. shared room",
+    universities: "universities",
     discover: "Discover students",
   },
   cloud: {
@@ -85,6 +98,9 @@ const en = {
     made: "Made for students moving abroad",
   },
   explore: {
+    noneYet: "No students yet — be the first",
+    noneYetDesc: "Create your profile so students heading to your city can find you.",
+    createProfile: "Create your profile",
     eyebrow: "Explore students",
     title: "Meet the people moving with you.",
     subtitle: "Browse students heading to your city, university and intake. Connect before you land.",
@@ -99,6 +115,8 @@ const en = {
     empty: "No students match these filters yet.",
   },
   roommates: {
+    noneYet: "No roommate profiles yet",
+    noneYetDesc: "Add your roommate preferences and be the first one others can match with.",
     eyebrow: "Find roommates",
     title: "Share a home, split the rent, gain a friend.",
     subtitle: "Filter by what actually matters when you live with someone.",
@@ -128,6 +146,8 @@ const en = {
     genderMismatch: "Prefers a roommate of the same gender",
   },
   study: {
+    noneYet: "No study groups yet",
+    createFirst: "Create the first group",
     eyebrow: "Study buddy",
     title: "Prepare together. Score higher.",
     subtitle: "Find partners and groups for the exam standing between you and your university.",
@@ -191,7 +211,6 @@ const en = {
     removeConfirm: "Remove {name} from the group?",
     ownerLeaveHint: "As the owner, make someone else the owner or delete the group to leave it.",
     backToGroups: "All groups",
-    demo: "Demo",
     groupsCount: "{n} study groups",
     profileGroups: "Study groups",
     wizard: {
@@ -264,6 +283,9 @@ const en = {
     },
   },
   community: {
+    emptyAll: "No posts yet — be the first to post",
+    emptyCity: "Be the first to post in {city}",
+    noArrivals: "No arrivals yet",
     eyebrow: "Community",
     title: "Ask, share, and find your crowd.",
     subtitle: "Destination groups, housing threads, university questions and real stories from students who've done it.",
@@ -281,12 +303,12 @@ const en = {
     guidelines: "Be kind. Never send money before seeing a flat.",
   },
   messages: {
+    noConversations: "No conversations yet. Connect with students to start chatting.",
     title: "Messages",
     search: "Search conversations",
     placeholder: "Write a message…",
     empty: "Pick a conversation to start chatting",
     footer: "Messages are private between you and your connections.",
-    typing: "typing…",
     say: "Say hello 👋",
   },
   about: {
@@ -358,7 +380,8 @@ const en = {
     registerLink: "Create a free account",
     terms: "By creating an account you agree to our community guidelines: be kind, and never send money before seeing a flat.",
     visualEyebrow: "Live on Nestara",
-    visualTitle: "2,400+ students are already planning their move.",
+    visualTitle: "Plan your move with students heading your way.",
+    visualTitleCount: "{n} students are already planning their move.",
     visualCaption: "Find roommates, study buddies and friends before you land.",
     errors: {
       emailRequired: "Enter your email",
@@ -404,7 +427,7 @@ const en = {
       study: "Exam prep",
     },
     name: "Full name",
-    namePlaceholder: "Aylin Karimova",
+    namePlaceholder: "Your full name",
     fromCity: "Home city",
     fromCityPlaceholder: "Baku",
     fromCountry: "Home country",
@@ -578,7 +601,8 @@ const az: Dict = {
     menu: "Menyu",
   },
   hero: {
-    badge: "Payız 2027 qəbulu · 2,400+ tələbə artıq planlayır",
+    badge: "Payız 2027 qəbulu · Köçünü real tələbələrlə planla",
+    badgeCount: "Payız 2027 qəbulu · {n} tələbə artıq planlayır",
     title1: "İnsanlarını tap.",
     title2: "Yerini tap.",
     subtitle:
@@ -588,7 +612,19 @@ const az: Dict = {
     trust: "Tələbələr üçün pulsuz · Real insanlar, real şəhərlər · EN / AZ",
     cardArriving: "Gəlir",
     match: "uyğunluq",
-    arrivingThisWeek: "tələbə bu ay Varşavaya gedir",
+    headingTo: "tələbə {city} şəhərinə gedir",
+    beFirst: "Burada ilk tələbələrdən biri ol",
+    roommateMatch: "Otaq yoldaşı uyğunluğu",
+    matchHint: "Kimin sənə uyğun olduğunu görmək üçün vərdişlərini əlavə et",
+    matchChips: ["Yuxu", "Təmizlik", "Siqaret"],
+  },
+  teaser: {
+    name: "Sənin profilin",
+    status: "Hazırda harada oxuyursan",
+    route: "Sənin şəhərin → istiqamətin",
+    university: "Sənin universitetin",
+    arrival: "qəbul dövrün",
+    tags: ["Maraqlar", "Dillər", "Planlar"],
   },
   statement: {
     eyebrow: "Ən çətin hissə",
@@ -621,7 +657,7 @@ const az: Dict = {
     eyebrow: "Populyar istiqamətlər",
     title: "Tələbələr hara gedir.",
     students: "tələbə",
-    rent: "orta paylaşılan otaq",
+    universities: "universitet",
     discover: "Tələbələri gör",
   },
   cloud: {
@@ -643,6 +679,9 @@ const az: Dict = {
     made: "Xaricə köçən tələbələr üçün",
   },
   explore: {
+    noneYet: "Hələ tələbə yoxdur — ilk sən ol",
+    noneYetDesc: "Profilini yarat ki, sənin şəhərinə gedən tələbələr səni tapsın.",
+    createProfile: "Profil yarat",
     eyebrow: "Tələbələri kəşf et",
     title: "Səninlə köçən insanlarla tanış ol.",
     subtitle: "Şəhərinə, universitetinə və qəbul dövrünə gedən tələbələrə bax. Enməzdən əvvəl əlaqə qur.",
@@ -657,6 +696,8 @@ const az: Dict = {
     empty: "Bu filtrlərə uyğun tələbə hələ yoxdur.",
   },
   roommates: {
+    noneYet: "Hələ otaq yoldaşı profili yoxdur",
+    noneYetDesc: "Otaq yoldaşı seçimlərini əlavə et və başqalarının uyğunlaşa biləcəyi ilk şəxs ol.",
     eyebrow: "Otaq yoldaşı tap",
     title: "Ev paylaş, kirayəni böl, dost qazan.",
     subtitle: "Biri ilə yaşayanda həqiqətən vacib olanlara görə filtrlə.",
@@ -686,6 +727,8 @@ const az: Dict = {
     genderMismatch: "Eyni cinsdən otaq yoldaşı istəyir",
   },
   study: {
+    noneYet: "Hələ study qrupu yoxdur",
+    createFirst: "İlk qrupu yarat",
     eyebrow: "Study buddy",
     title: "Birlikdə hazırlaş. Daha yüksək bal yığ.",
     subtitle: "Səninlə universitet arasında dayanan imtahan üçün partnyor və qrup tap.",
@@ -749,7 +792,6 @@ const az: Dict = {
     removeConfirm: "{name} qrupdan çıxarılsın?",
     ownerLeaveHint: "Sahib kimi qrupdan çıxmaq üçün başqasını sahib et və ya qrupu sil.",
     backToGroups: "Bütün qruplar",
-    demo: "Demo",
     groupsCount: "{n} study qrupu",
     profileGroups: "Study qrupları",
     wizard: {
@@ -822,6 +864,9 @@ const az: Dict = {
     },
   },
   community: {
+    emptyAll: "Hələ post yoxdur — ilk postu sən yaz",
+    emptyCity: "{city} qrupunda ilk postu sən yaz",
+    noArrivals: "Hələ gələn yoxdur",
     eyebrow: "İcma",
     title: "Soruş, paylaş, öz insanlarını tap.",
     subtitle: "Şəhər qrupları, mənzil müzakirələri, universitet sualları və bunu yaşamış tələbələrin real hekayələri.",
@@ -839,12 +884,12 @@ const az: Dict = {
     guidelines: "Mehriban ol. Mənzili görmədən heç vaxt pul göndərmə.",
   },
   messages: {
+    noConversations: "Hələ söhbət yoxdur. Yazışmaq üçün tələbələrlə əlaqə qur.",
     title: "Mesajlar",
     search: "Söhbətləri axtar",
     placeholder: "Mesaj yaz…",
     empty: "Yazışmağa başlamaq üçün söhbət seç",
     footer: "Mesajlar yalnız sən və əlaqələrin arasında qalır.",
-    typing: "yazır…",
     say: "Salam de 👋",
   },
   about: {
@@ -916,7 +961,8 @@ const az: Dict = {
     registerLink: "Pulsuz hesab yarat",
     terms: "Hesab yaratmaqla icma qaydalarımızla razılaşırsan: mehriban ol və mənzili görmədən heç vaxt pul göndərmə.",
     visualEyebrow: "Nestara-da indi",
-    visualTitle: "2,400+ tələbə artıq köçünü planlayır.",
+    visualTitle: "Köçünü eyni şəhərə gedən tələbələrlə planla.",
+    visualTitleCount: "{n} tələbə artıq köçünü planlayır.",
     visualCaption: "Gəlməmişdən öncə otaq yoldaşı, study partnyoru və dost tap.",
     errors: {
       emailRequired: "E-poçtunu daxil et",
@@ -962,7 +1008,7 @@ const az: Dict = {
       study: "İmtahana hazırlıq",
     },
     name: "Ad və soyad",
-    namePlaceholder: "Aylin Kərimova",
+    namePlaceholder: "Tam adın",
     fromCity: "Doğma şəhər",
     fromCityPlaceholder: "Bakı",
     fromCountry: "Ölkə",

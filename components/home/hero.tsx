@@ -3,13 +3,16 @@
 import Link from "next/link";
 import { useRef } from "react";
 import { motion, useMotionValue, useScroll, useSpring, useTransform } from "motion/react";
-import { ArrowRight, BadgeCheck, CalendarDays, GraduationCap, MapPin, Plane, Sparkles } from "lucide-react";
+import { ArrowRight, MapPin, Sparkles, UserRound } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Avatar } from "@/components/shared/smart-image";
 import { EASE } from "@/components/shared/reveal";
 import { HeroMap } from "./hero-map";
-import { useI18n } from "@/lib/i18n";
-import { PORTRAITS } from "@/lib/images";
+import { fmt, useI18n } from "@/lib/i18n";
+import { ProfileTeaser } from "@/components/shared/profile-teaser";
+import type { LandingData } from "@/lib/queries/landing";
+import type { Student } from "@/lib/types";
+import { euro } from "@/lib/utils";
 import { HERO_TICKER } from "@/lib/data/content";
 import { cityLabel, countryLabel } from "@/lib/geo";
 import { tight } from "@/components/shared/tight";
@@ -33,7 +36,16 @@ function SplitWords({ text, delay = 0, className }: { text: string; delay?: numb
   );
 }
 
-export function Hero() {
+/** A placeholder avatar for illustrative cards (no photo, no name). */
+const Blank = ({ className }: { className: string }) => (
+  <span className={`grid shrink-0 place-items-center rounded-full bg-gradient-to-br from-indigo/60 to-violet/50 ring-2 ${className}`}>
+    <UserRound className="size-1/2 text-lavender-2" />
+  </span>
+);
+
+const shortFirst = (name: string) => name.trim().split(/\s+/)[0] ?? "";
+
+export function Hero({ data, match }: { data: LandingData; match: { me: Student; student: Student; score: number } | null }) {
   const { t, lang } = useI18n();
   const ref = useRef<HTMLElement>(null);
   const mx = useMotionValue(0);
@@ -89,12 +101,14 @@ export function Hero() {
             transition={{ duration: 0.8, delay: 0.2, ease: EASE }}
             className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.04] py-1.5 pl-1.5 pr-4 text-xs text-muted backdrop-blur"
           >
-            <span className="flex -space-x-2">
-              {([["aylin", "Aylin K"], ["murad", "Murad A"], ["mina", "Mina P"]] as const).map(([k, n]) => (
-                <Avatar key={k} id={PORTRAITS[k]} name={n} className="size-6 ring-background" />
-              ))}
-            </span>
-            {t.hero.badge}
+            {data.faces.length > 0 && (
+              <span className="flex -space-x-2">
+                {data.faces.slice(0, 3).map((f) => (
+                  <Avatar key={f.id} id={f.photo} name={f.name} className="size-6 ring-background" />
+                ))}
+              </span>
+            )}
+            {data.total ? fmt(t.hero.badgeCount, { n: data.total.toLocaleString(lang) }) : t.hero.badge}
           </motion.div>
 
           <h1 key={lang} className="display mt-7 text-[clamp(3rem,8.4vw,7.4rem)]">
@@ -146,25 +160,7 @@ export function Hero() {
               transition={{ duration: 1.2, delay: 0.9, ease: EASE }}
               className="glass glass-strong animate-float rounded-3xl p-5"
             >
-              <div className="flex items-center gap-3">
-                <Avatar id={PORTRAITS.aylin} name="Aylin Karimova" className="size-12" />
-                <div className="min-w-0">
-                  <p className="flex items-center gap-1.5 font-semibold">
-                    Aylin K. <BadgeCheck className="size-4 text-lavender" />
-                  </p>
-                  <p className="text-xs text-muted">Graduated · Baku European Lyceum</p>
-                </div>
-              </div>
-              <div className="mt-4 space-y-2 text-[13px] text-muted">
-                <p className="flex items-center gap-2"><Plane className="size-3.5 text-orchid" /> Baku → <span className="text-foreground">Berlin</span></p>
-                <p className="flex items-center gap-2"><GraduationCap className="size-3.5 text-lavender" /> TU Berlin · Computer Science</p>
-                <p className="flex items-center gap-2"><CalendarDays className="size-3.5 text-lavender" /> {t.hero.cardArriving} Sep 2027</p>
-              </div>
-              <div className="mt-4 flex flex-wrap gap-1.5">
-                {["Photography", "Techno", "Coffee"].map((x) => (
-                  <span key={x} className="rounded-full bg-white/[0.06] px-2.5 py-1 text-[11px] text-lavender-2">{x}</span>
-                ))}
-              </div>
+              <ProfileTeaser student={data.featured} />
             </motion.div>
           </motion.div>
 
@@ -177,26 +173,45 @@ export function Hero() {
             >
               <div className="flex items-center justify-between">
                 <div className="flex -space-x-3">
-                  <Avatar id={PORTRAITS.aylin} name="Aylin Karimova" className="size-11 ring-[#151b45]" />
-                  <Avatar id={PORTRAITS.arjun} name="Arjun Mehta" className="size-11 ring-[#151b45]" />
+                  {match ? (
+                    <>
+                      <Avatar id={match.me.photo} name={match.me.name} className="size-11 ring-[#151b45]" />
+                      <Avatar id={match.student.photo} name={match.student.name} className="size-11 ring-[#151b45]" />
+                    </>
+                  ) : (
+                    <>
+                      <Blank className="size-11 ring-[#151b45]" />
+                      <Blank className="size-11 ring-[#151b45]" />
+                    </>
+                  )}
                 </div>
                 <div className="relative grid size-16 place-items-center">
                   <svg viewBox="0 0 36 36" className="absolute inset-0 -rotate-90">
                     <circle cx="18" cy="18" r="15.5" fill="none" stroke="rgba(255,255,255,.08)" strokeWidth="3" />
                     <motion.circle
                       cx="18" cy="18" r="15.5" fill="none" stroke="url(#mg)" strokeWidth="3" strokeLinecap="round"
-                      initial={{ pathLength: 0 }} animate={{ pathLength: 0.94 }} transition={{ duration: 1.8, delay: 1.6, ease: EASE }}
+                      initial={{ pathLength: 0 }} animate={{ pathLength: match ? match.score / 100 : 1 }} transition={{ duration: 1.8, delay: 1.6, ease: EASE }}
+                      opacity={match ? 1 : 0.35}
                     />
                     <defs><linearGradient id="mg"><stop offset="0" stopColor="#a78bfa" /><stop offset="1" stopColor="#e879f9" /></linearGradient></defs>
                   </svg>
-                  <span className="text-sm font-bold">94%</span>
+                  {match ? <span className="text-sm font-bold">{match.score}%</span> : <Sparkles className="size-4 text-lavender" />}
                 </div>
               </div>
-              <p className="mt-3 font-semibold">Roommate {t.hero.match}</p>
-              <p className="mt-1 flex items-center gap-1.5 text-[13px] text-muted"><MapPin className="size-3.5" /> Neukölln, Berlin · €650 / mo</p>
+              <p className="mt-3 font-semibold">{t.hero.roommateMatch}</p>
+              {match ? (
+                <p className="mt-1 flex items-center gap-1.5 text-[13px] text-muted">
+                  <MapPin className="size-3.5 shrink-0" />
+                  <span className="truncate">
+                    {shortFirst(match.student.name)} · {cityLabel(match.student.destination.country, match.student.destination.city, lang)} · {euro(match.student.roommate!.budget)} / mo
+                  </span>
+                </p>
+              ) : (
+                <p className="mt-1 text-[13px] text-muted">{t.hero.matchHint}</p>
+              )}
               <div className="mt-3 grid grid-cols-3 gap-1.5 text-center font-mono text-[10px] uppercase tracking-wider text-muted">
-                {["Early bird", "Tidy", "Non-smoker"].map((x) => (
-                  <span key={x} className="rounded-lg bg-white/[0.05] px-1 py-1.5">{x}</span>
+                {(match ? [match.student.roommate!.sleep, match.student.roommate!.cleaning, match.student.roommate!.smoking] : t.hero.matchChips).map((x) => (
+                  <span key={x} className="truncate rounded-lg bg-white/[0.05] px-1 py-1.5">{x}</span>
                 ))}
               </div>
             </motion.div>
@@ -209,14 +224,27 @@ export function Hero() {
               transition={{ duration: 1, delay: 1.45, ease: EASE }}
               className="glass glass-strong flex items-center gap-3 rounded-full py-2 pl-2 pr-5"
             >
-              <span className="flex -space-x-2">
-                {([["murad", "Murad A"], ["zahra", "Zahra A"], ["kenan", "Kenan H"], ["nigar", "Nigar H"]] as const).map(([k, n]) => (
-                  <Avatar key={k} id={PORTRAITS[k]} name={n} className="size-8 ring-[#151b45]" />
-                ))}
-              </span>
+              {data.faces.length > 0 ? (
+                <span className="flex -space-x-2">
+                  {data.faces.slice(0, 4).map((f) => (
+                    <Avatar key={f.id} id={f.photo} name={f.name} className="size-8 ring-[#151b45]" />
+                  ))}
+                </span>
+              ) : (
+                <span className="flex -space-x-2">
+                  <Blank className="size-8 ring-[#151b45]" />
+                  <Blank className="size-8 ring-[#151b45]" />
+                </span>
+              )}
               <span className="text-[13px]">
-                <b className="text-foreground">+38</b>{" "}
-                <span className="text-muted">{t.hero.arrivingThisWeek}</span>
+                {data.topDestination ? (
+                  <>
+                    <b className="text-foreground">{data.topDestination.students.toLocaleString(lang)}</b>{" "}
+                    <span className="text-muted">{fmt(t.hero.headingTo, { city: cityLabel(data.topDestination.country, data.topDestination.city, lang) })}</span>
+                  </>
+                ) : (
+                  <span className="text-muted">{t.hero.beFirst}</span>
+                )}
               </span>
             </motion.div>
           </motion.div>

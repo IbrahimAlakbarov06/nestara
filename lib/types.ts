@@ -43,7 +43,6 @@ export interface Student {
   bio: string;
   languages: string[];
   verified?: boolean;
-  isDemo?: boolean; // seeded profile without an account (auto-accepts, auto-replies)
   roommate?: {
     budget: number; // EUR / month
     accommodation: Accommodation;
@@ -83,7 +82,6 @@ export interface StudyGroup {
   members: number; // active members (incl. the owner)
   visibility: GroupVisibility;
   ownerId: string; // student_profile.id
-  isDemo: boolean; // owned by a seeded demo profile
   createdAt: string;
   nextSession: { startsAt: string; topic: string } | null;
   viewer: { status: MembershipStatus; role: MemberRole | null };

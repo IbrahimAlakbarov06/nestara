@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { Search, SearchX, X } from "lucide-react";
+import { Search, SearchX, Users, X } from "lucide-react";
 import { PageHeader } from "@/components/shared/page-header";
 import { FilterCombo, ANY } from "@/components/shared/filter-select";
 import { cityFilterOptions, cityLabel, countryLabel, norm, plainOptions } from "@/lib/geo";
@@ -13,12 +13,16 @@ import { Button } from "@/components/ui/button";
 import { StudentCard } from "./student-card";
 import { useStudents } from "./students-context";
 import { useI18n } from "@/lib/i18n";
-import { useNestara } from "@/lib/store";
+import Link from "next/link";
+import { useNestara, useViewer } from "@/lib/store";
 import { unique } from "@/lib/utils";
 
 export function ExploreView() {
   const { t, lang } = useI18n();
   const students = useStudents();
+  const viewer = useViewer();
+  /** Nobody else is listed yet (the viewer's own card doesn't count). */
+  const noneYet = students.every((s) => s.id === viewer?.profileId);
   const preset = useNestara((s) => s.presetDestination);
   const setPreset = useNestara((s) => s.setPresetDestination);
 
@@ -121,7 +125,19 @@ export function ExploreView() {
           </AnimatePresence>
         </motion.div>
 
-        {results.length === 0 && (
+        {results.length === 0 && noneYet && (
+          <div className="card mt-6 flex flex-col items-center rounded-[26px] px-6 py-16 text-center" data-testid="explore-empty">
+            <Users className="size-10 text-lavender" />
+            <p className="mt-4 text-lg font-semibold">{t.explore.noneYet}</p>
+            <p className="mt-2 max-w-md text-sm text-muted">{t.explore.noneYetDesc}</p>
+            {!viewer?.basics && (
+              <Button asChild className="mt-6">
+                <Link href={viewer ? "/onboarding" : "/register"}>{t.explore.createProfile}</Link>
+              </Button>
+            )}
+          </div>
+        )}
+        {results.length === 0 && !noneYet && (
           <div className="card mt-6 flex flex-col items-center rounded-[26px] px-6 py-16 text-center">
             <SearchX className="size-10 text-lavender" />
             <p className="mt-4 text-lg font-semibold">{t.explore.empty}</p>

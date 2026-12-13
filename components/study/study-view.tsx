@@ -174,7 +174,9 @@ export function StudyView({
         {count === 0 && (
           <div className="card mt-6 flex flex-col items-center rounded-[26px] px-6 py-16 text-center">
             <SearchX className="size-10 text-lavender" />
-            <p className="mt-4 text-lg font-semibold">{filters.tab === "mine" && !active ? t.study.noMine : t.study.noGroups}</p>
+            <p className="mt-4 text-lg font-semibold" data-testid="study-empty">
+              {filters.tab === "mine" && !active ? t.study.noMine : !showPartners && !active ? t.study.noneYet : t.study.noGroups}
+            </p>
             <div className="mt-6 flex flex-wrap justify-center gap-2">
               {active > 0 && (
                 <Button variant="secondary" onClick={reset}>
@@ -184,7 +186,7 @@ export function StudyView({
               {!showPartners && (
                 <Button asChild>
                   <Link href="/study-buddy/new">
-                    <Plus /> {t.study.startOne}
+                    <Plus /> {filters.tab !== "mine" && !active ? t.study.createFirst : t.study.startOne}
                   </Link>
                 </Button>
               )}

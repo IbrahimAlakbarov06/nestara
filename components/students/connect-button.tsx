@@ -10,14 +10,11 @@ import { Button } from "@/components/ui/button";
 import { useRequireAuth } from "@/components/auth/auth-prompt";
 import { useServerAction } from "@/components/auth/use-action";
 import { openConversation } from "@/lib/actions/social";
-import { respondToRequest, sendConnectionRequest, syncConnections } from "@/lib/actions/connections";
+import { respondToRequest, sendConnectionRequest } from "@/lib/actions/connections";
 import { fmt, useI18n } from "@/lib/i18n";
 import { useNestara, useViewer } from "@/lib/store";
 import type { Student } from "@/lib/types";
 import { cn } from "@/lib/utils";
-
-/** How long before we check whether a demo student has accepted (server accepts after ~3s). */
-const DEMO_CHECK_MS = 3400;
 
 /** Connect → Requested → (accepted) → Message. Incoming requests can be accepted inline. */
 export function ConnectButton({
@@ -36,7 +33,6 @@ export function ConnectButton({
   const call = useServerAction();
   const state = useNestara((s) => s.connections[student.id]);
   const setConnection = useNestara((s) => s.setConnection);
-  const setConnections = useNestara((s) => s.setConnections);
   const [busy, setBusy] = useState(false);
   const first = student.name.split(" ")[0]!;
 
@@ -58,15 +54,6 @@ export function ConnectButton({
     setConnection(student.id, r.state);
     if (r.state === "connected") return void toast.success(fmt(t.account.accepted, { name: first }));
     toast.success(fmt(t.toast.requestSent, { name: first }), { description: t.toast.requestSentDesc });
-    if (r.demo) {
-      setTimeout(async () => {
-        const map = await syncConnections();
-        if (map.ok) {
-          setConnections(map.data);
-          if (map.data[student.id] === "connected") toast(fmt(t.toast.accepted, { name: first }), { description: t.toast.acceptedDesc });
-        }
-      }, DEMO_CHECK_MS);
-    }
   };
 
   const accept = async () => {

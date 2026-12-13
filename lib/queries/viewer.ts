@@ -1,15 +1,11 @@
 import "server-only";
 import { cache } from "react";
-import { and, eq, inArray, lt, ne, or, sql } from "drizzle-orm";
+import { and, eq, ne, or, sql } from "drizzle-orm";
 import { db } from "@/lib/db";
-import { demoFilter } from "@/lib/demo";
 import { connection, conversationParticipant, message, studentProfile } from "@/lib/db/schema";
 import { completeness } from "@/lib/completeness";
 import { getSession, OnboardingRequiredError, UnauthorizedError } from "@/lib/session";
 import type { ConnectionState, Viewer } from "@/lib/types";
-
-/** Seeded (demo) students accept connection requests after this long. */
-export const DEMO_ACCEPT_AFTER_SECONDS = 3;
 
 /**
  * The signed-in user + their student profile, or null for guests.
@@ -73,25 +69,8 @@ export async function requireMember(): Promise<Viewer> {
   return v;
 }
 
-/** Demo students "accept" pending requests once they're a few seconds old — no timers on serverless. */
-export async function acceptDueDemoRequests(profileId: string) {
-  return db
-    .update(connection)
-    .set({ status: "accepted", respondedAt: new Date() })
-    .where(
-      and(
-        eq(connection.requesterId, profileId),
-        eq(connection.status, "pending"),
-        lt(connection.createdAt, sql`now() - make_interval(secs => ${DEMO_ACCEPT_AFTER_SECONDS})`),
-        inArray(connection.addresseeId, db.select({ id: studentProfile.id }).from(studentProfile).where(eq(studentProfile.isDemo, true)))
-      )
-    )
-    .returning({ addresseeId: connection.addresseeId });
-}
-
 /** Connection state for every profile the viewer has a relationship with. Declined requests stay "pending" for the requester. */
 export async function getConnectionMap(profileId: string): Promise<Record<string, ConnectionState>> {
-  await acceptDueDemoRequests(profileId);
   const rows = await db
     .select({ requesterId: connection.requesterId, addresseeId: connection.addresseeId, status: connection.status })
     .from(connection)
@@ -115,13 +94,10 @@ export async function getUnreadCount(profileId: string): Promise<number> {
       conversationParticipant,
       and(eq(conversationParticipant.conversationId, message.conversationId), eq(conversationParticipant.profileId, profileId))
     )
-    .innerJoin(studentProfile, eq(studentProfile.id, message.senderId))
     .where(
       and(
         ne(message.senderId, profileId),
-        sql`${message.createdAt} > ${conversationParticipant.lastReadAt}`,
-        sql`${message.createdAt} <= now()`,
-        await demoFilter(studentProfile.isDemo)
+        sql`${message.createdAt} > ${conversationParticipant.lastReadAt}`
       )
     );
   return r?.n ?? 0;

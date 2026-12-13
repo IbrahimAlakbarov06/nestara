@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { completeBasics, filterChip, newUser, register, roommateCard, roommateOnly } from "./helpers";
+import type { Browser } from "@playwright/test";
 
 /**
  * §2: gender in roommate matching.
@@ -13,6 +14,16 @@ test.describe.configure({ mode: "serial" });
 const P = newUser("p"); // prefer not to say, open to anyone
 const F = newUser("f"); // female, same gender only
 const M = newUser("m"); // male, any gender
+const W = newUser("w"); // female, any gender
+const N = newUser("n"); // male, any gender (someone for M to find)
+
+async function roommate(browser: Browser, u: { email: string; name: string }, gender: "Female" | "Male", pref: "Same gender only" | "Any gender") {
+  const page = await (await browser.newContext()).newPage();
+  await register(page, u.email);
+  await completeBasics(page, { name: u.name, gender });
+  await roommateOnly(page, pref);
+  await page.context().close();
+}
 
 test("P: 'prefer not to say' can't pick 'Same gender only'", async ({ page }) => {
   await register(page, P.email);
@@ -30,6 +41,12 @@ test("P: 'prefer not to say' can't pick 'Same gender only'", async ({ page }) =>
   await expect(page.getByText("Prefer not to say")).toHaveCount(0);
 });
 
+test("W and N: two more roommates (female + male, open to anyone)", async ({ browser }) => {
+  test.setTimeout(120_000);
+  await roommate(browser, W, "Female", "Any gender");
+  await roommate(browser, N, "Male", "Any gender");
+});
+
 test("F: same gender only → Roommates defaults to Female, P and men excluded", async ({ page }) => {
   await register(page, F.email);
   await completeBasics(page, { name: F.name, gender: "Female" });
@@ -40,13 +57,13 @@ test("F: same gender only → Roommates defaults to Female, P and men excluded",
   await page.goto("/roommates");
   await expect(filterChip(page, "Female")).toHaveAttribute("aria-pressed", "true");
   await expect(page.getByText("Showing female students, as in your roommate preferences.").first()).toBeVisible();
-  await expect(roommateCard(page, "Aylin Karimova")).toBeVisible();
-  await expect(roommateCard(page, "Murad Aliyev")).toHaveCount(0);
+  await expect(roommateCard(page, W.name)).toBeVisible();
+  await expect(roommateCard(page, N.name)).toHaveCount(0);
   await expect(roommateCard(page, P.name)).toHaveCount(0); // prefer-not-to-say is never in a gender-filtered list
 
   // Switching to Any shows everyone again, including P.
   await filterChip(page, "Any").click();
-  await expect(roommateCard(page, "Murad Aliyev")).toBeVisible();
+  await expect(roommateCard(page, N.name)).toBeVisible();
   await expect(roommateCard(page, P.name)).toBeVisible();
 });
 
@@ -57,19 +74,19 @@ test("M: women who want a same-gender roommate are hidden; Male filter works", a
 
   await page.goto("/roommates");
   await expect(filterChip(page, "Any")).toHaveAttribute("aria-pressed", "true");
-  await expect(roommateCard(page, "Sofia Novak")).toBeVisible(); // female, open to anyone
-  await expect(roommateCard(page, "Aylin Karimova")).toHaveCount(0); // female, same gender only
-  await expect(roommateCard(page, F.name)).toHaveCount(0); // same
+  await expect(roommateCard(page, W.name)).toBeVisible(); // female, open to anyone
+  await expect(roommateCard(page, F.name)).toHaveCount(0); // female, same gender only
 
   await filterChip(page, "Male").click();
-  await expect(roommateCard(page, "Murad Aliyev")).toBeVisible();
-  await expect(roommateCard(page, "Sofia Novak")).toHaveCount(0);
+  await expect(roommateCard(page, N.name)).toBeVisible();
+  await expect(roommateCard(page, W.name)).toHaveCount(0);
   await expect(roommateCard(page, P.name)).toHaveCount(0);
 });
 
 test("gender is not shown on Explore cards", async ({ page }) => {
   await page.goto("/explore");
-  await expect(page.getByRole("heading", { name: /Aylin Karimova/ })).toBeVisible();
+  await page.getByPlaceholder(/search/i).fill(F.name);
+  await expect(page.getByRole("heading", { name: new RegExp(F.name) })).toBeVisible();
   await expect(page.locator("main").getByText("Female", { exact: true })).toHaveCount(0);
 });
 

@@ -128,7 +128,6 @@ export function GroupView({ group: g }: { group: GroupDetail }) {
                 <Lock className="size-3.5" /> {t.study.visibility.private}
               </span>
             )}
-            {g.isDemo && <span className="rounded-full bg-white/[0.06] px-3 py-1.5 text-[12px] text-muted">{t.study.demo}</span>}
           </motion.div>
           <motion.h1
             initial={{ opacity: 0, y: 30, filter: "blur(10px)" }}

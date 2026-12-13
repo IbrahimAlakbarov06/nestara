@@ -3,7 +3,6 @@
 import { and, eq, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/lib/db";
-import { demoFilter, showDemoData } from "@/lib/demo";
 import { conversation, groupMembership, message, studyGroup, studySession } from "@/lib/db/schema";
 import { getGroupChat } from "@/lib/queries/study";
 import { requireMember } from "@/lib/queries/viewer";
@@ -104,7 +103,7 @@ export async function joinGroup(groupId: string): Promise<ActionResult<JoinResul
     if (!gid.success) return fail("invalid");
     return db.transaction(async (tx): Promise<ActionResult<JoinResult>> => {
       const g = await lockGroup(tx, gid.data);
-      if (!g || (g.isDemo && !(await showDemoData()))) return fail("notFound");
+      if (!g) return fail("notFound");
       const [existing] = await tx
         .select({ status: groupMembership.status })
         .from(groupMembership)
@@ -281,8 +280,7 @@ async function memberChat(groupId: string): Promise<Checked<{ viewer: Awaited<Re
       groupMembership,
       and(eq(groupMembership.groupId, conversation.groupId), eq(groupMembership.profileId, viewer.profileId), eq(groupMembership.status, "active"))
     )
-    .innerJoin(studyGroup, eq(studyGroup.id, conversation.groupId))
-    .where(and(eq(conversation.groupId, gid.data), await demoFilter(studyGroup.isDemo)))
+    .where(eq(conversation.groupId, gid.data))
     .limit(1);
   if (!row) return { ok: false, error: fail("forbidden") };
   return { ok: true, value: { viewer, groupId: gid.data, conversationId: row.conversationId } };

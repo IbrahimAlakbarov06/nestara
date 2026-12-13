@@ -143,3 +143,31 @@ export async function waitForEmail(to: string, since = new Date(0)): Promise<Sen
 
 /** The first http(s) link in an email's plain-text part. */
 export const linkIn = (m: SentEmail) => m.text.split("\n").find((l) => /^https?:\/\//.test(l.trim()))!.trim();
+
+/** A signed-in user with only the required basics (every optional step skipped). Returns their profile path. */
+export async function basicUser(page: Page, u: { email: string; name: string }, basics: Partial<Basics> = {}) {
+  await register(page, u.email);
+  await completeBasics(page, { name: u.name, ...basics });
+  await skipStep(page);
+  await skipStep(page);
+  await skipStep(page);
+  await page.waitForURL(/\/profile\//);
+  return new URL(page.url()).pathname;
+}
+
+/** Create a public IELTS group with default settings as the signed-in user. Returns the group path. */
+export async function createGroup(page: Page, title: string) {
+  await page.goto("/study-buddy/new");
+  await page.getByLabel("Group name").fill(title);
+  await page.getByLabel("What will you do together?").fill("Weekly speaking mocks with feedback after every round.");
+  await page.getByRole("button", { name: "IELTS", exact: true }).click();
+  await page.getByLabel("Target score").fill("7");
+  await page.getByRole("button", { name: "Continue" }).click();
+  await page.getByRole("button", { name: "Evenings", exact: true }).click();
+  await page.getByRole("button", { name: "Continue" }).click();
+  await page.getByRole("button", { name: "Continue" }).click();
+  await expect(page.getByRole("heading", { name: title })).toBeVisible();
+  await page.getByRole("button", { name: "Create group" }).click();
+  await page.waitForURL((u) => /^\/study-buddy\/[\w-]+$/.test(u.pathname) && u.pathname !== "/study-buddy/new");
+  return new URL(page.url()).pathname;
+}

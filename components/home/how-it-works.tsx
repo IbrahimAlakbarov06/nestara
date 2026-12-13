@@ -5,6 +5,7 @@ import { motion, useScroll, useSpring } from "motion/react";
 import { Check, Compass, HeartHandshake, KeyRound } from "lucide-react";
 import { Reveal, EASE } from "@/components/shared/reveal";
 import { ArrivalsBoard } from "./arrivals-board";
+import type { RouteRow } from "@/lib/queries/landing";
 import { useI18n } from "@/lib/i18n";
 import { tight } from "@/components/shared/tight";
 
@@ -26,7 +27,7 @@ function Barcode() {
   );
 }
 
-export function HowItWorks() {
+export function HowItWorks({ routes }: { routes: RouteRow[] }) {
   const { t } = useI18n();
   const ref = useRef<HTMLDivElement>(null);
   const { scrollYProgress } = useScroll({ target: ref, offset: ["start 0.7", "end 0.6"] });
@@ -43,7 +44,7 @@ export function HowItWorks() {
         </Reveal>
 
         <Reveal delay={0.1} className="mt-14">
-          <ArrivalsBoard title={t.how.board} right={t.how.boardRight} cols={t.how.cols} />
+          <ArrivalsBoard title={t.how.board} right={t.how.boardRight} cols={t.how.cols} routes={routes} />
         </Reveal>
 
         {/* Boarding-pass steps with a scroll-drawn timeline */}

@@ -195,6 +195,13 @@ test("A leaves; B makes it private; C requests and B approves; B deletes", async
   await expect(c.getByText("Welcome! First mock tomorrow.")).toBeVisible();
   await c.context().close();
 
+  // The group page fits a phone (checked here, before the group is deleted).
+  const phone = await (await browser.newContext({ viewport: { width: 375, height: 812 }, hasTouch: true, isMobile: true })).newPage();
+  await phone.goto(groupUrl);
+  await expect(phone.locator("h1").first()).toBeVisible();
+  expect(await phone.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+  await phone.context().close();
+
   // Delete (with confirmation)
   await b.getByRole("button", { name: "Delete group" }).click();
   await b.getByRole("dialog").getByRole("button", { name: "Delete group" }).click();
@@ -207,7 +214,7 @@ test("A leaves; B makes it private; C requests and B approves; B deletes", async
 test.describe("375px", () => {
   test.use({ viewport: { width: 375, height: 812 }, hasTouch: true, isMobile: true });
   test("study pages fit a phone", async ({ page }, info) => {
-    for (const path of ["/study-buddy", "/study-buddy?tab=partners", "/study-buddy/g-ielts-7"]) {
+    for (const path of ["/study-buddy", "/study-buddy?tab=partners"]) {
       await page.goto(path);
       await expect(page.locator("h1").first()).toBeVisible();
       const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);

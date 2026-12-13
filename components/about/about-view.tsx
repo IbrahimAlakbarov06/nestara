@@ -7,6 +7,7 @@ import { PageHeader } from "@/components/shared/page-header";
 import { SmartImage } from "@/components/shared/smart-image";
 import { EASE, Reveal } from "@/components/shared/reveal";
 import { FinalCta } from "@/components/home/final-cta";
+import type { Student } from "@/lib/types";
 import { tight } from "@/components/shared/tight";
 import { useI18n } from "@/lib/i18n";
 import { SCENES } from "@/lib/images";
@@ -14,7 +15,7 @@ import { cn } from "@/lib/utils";
 
 const ICONS = [HeartHandshake, ShieldCheck, Globe2];
 
-export function AboutView() {
+export function AboutView({ faces }: { faces: Pick<Student, "id" | "name" | "photo">[] }) {
   const { t } = useI18n();
   const ref = useRef<HTMLDivElement>(null);
   const { scrollYProgress } = useScroll({ target: ref, offset: ["start end", "end start"] });
@@ -91,7 +92,7 @@ export function AboutView() {
         </div>
       </section>
 
-      <FinalCta />
+      <FinalCta faces={faces} />
     </>
   );
 }

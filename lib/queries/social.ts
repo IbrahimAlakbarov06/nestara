@@ -1,7 +1,6 @@
 import "server-only";
 import { and, asc, desc, eq, inArray, lte, ne, sql } from "drizzle-orm";
 import { db } from "@/lib/db";
-import { demoFilter, showDemoData } from "@/lib/demo";
 import {
   comment,
   conversation,
@@ -24,13 +23,10 @@ export async function listPosts(viewerProfileId: string | null): Promise<{ posts
     ? sql<boolean>`exists(select 1 from ${postLike} where ${postLike.postId} = ${post.id} and ${postLike.profileId} = ${viewerProfileId})`
     : sql<boolean>`false`;
 
-  const showDemo = await showDemoData();
-  // Real members' posts first, then demo posts (if shown); newest first within each.
   const rows = await db
     .select({ p: post, likes: likeCount, liked: likedByMe })
     .from(post)
-    .where(showDemo ? undefined : eq(post.isDemo, false))
-    .orderBy(asc(post.isDemo), desc(post.createdAt))
+    .orderBy(desc(post.createdAt))
     .limit(POST_LIMIT);
 
   const ids = rows.map((r) => r.p.id);
@@ -39,8 +35,7 @@ export async function listPosts(viewerProfileId: string | null): Promise<{ posts
         await db
           .select({ c: comment })
           .from(comment)
-          .innerJoin(studentProfile, eq(studentProfile.id, comment.authorId))
-          .where(and(inArray(comment.postId, ids), showDemo ? undefined : eq(studentProfile.isDemo, false)))
+          .where(inArray(comment.postId, ids))
           .orderBy(asc(comment.createdAt))
       ).map((r) => r.c)
     : [];
@@ -60,7 +55,7 @@ export async function listPosts(viewerProfileId: string | null): Promise<{ posts
     title: p.title,
     body: p.body,
     createdAt: p.createdAt.toISOString(),
-    likes: p.baseLikes + likes,
+    likes,
     liked,
     comments: byPost.get(p.id) ?? [],
   }));
@@ -75,7 +70,7 @@ export async function listPosts(viewerProfileId: string | null): Promise<{ posts
 
 /* ───────── Messages ───────── */
 
-/** The viewer's inbox: every conversation with its visible messages (demo replies appear once their time comes). */
+/** The viewer's inbox: every conversation with its messages. */
 export async function listConversations(profileId: string): Promise<{ conversations: Conversation[]; people: Student[] }> {
   const mine = await db
     .select({ id: conversationParticipant.conversationId, lastReadAt: conversationParticipant.lastReadAt, createdAt: conversation.createdAt })
@@ -91,16 +86,12 @@ export async function listConversations(profileId: string): Promise<{ conversati
       .from(conversationParticipant)
       .innerJoin(studentProfile, eq(studentProfile.id, conversationParticipant.profileId))
       .where(
-        and(
-          inArray(conversationParticipant.conversationId, convIds),
-          ne(conversationParticipant.profileId, profileId),
-          await demoFilter(studentProfile.isDemo) // chats with demo students disappear when demo data is hidden
-        )
+        and(inArray(conversationParticipant.conversationId, convIds), ne(conversationParticipant.profileId, profileId))
       ),
     db
       .select()
       .from(message)
-      .where(and(inArray(message.conversationId, convIds), lte(message.createdAt, sql`now()`)))
+      .where(inArray(message.conversationId, convIds))
       .orderBy(asc(message.createdAt)),
   ]);
 

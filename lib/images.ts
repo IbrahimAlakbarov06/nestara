@@ -5,24 +5,6 @@
 export const unsplash = (id: string, w = 800, h?: number) =>
   `https://images.unsplash.com/photo-${id}?auto=format&fit=crop&w=${w}${h ? `&h=${h}` : ""}&q=75`;
 
-export const PORTRAITS = {
-  aylin: "1662850886700-4ec19bd30d11",
-  nigar: "1612203304476-2ed23c55b5b9",
-  leyla: "1607569708758-0270aa4651bd",
-  sofia: "1578933301026-3e5e901126dc",
-  aysel: "1706951413911-a4477e18ccd5",
-  mina: "1614436201459-156d322d38c6",
-  elena: "1606841216827-d1217fa5fe27",
-  zahra: "1788589723664-d24c6aa1006b",
-  murad: "1525457136159-8878648a7ad0",
-  tural: "1583692331507-fc0bd348695d",
-  emil: "1600603406200-5b2a104684ac",
-  arjun: "1762708590808-c453c0e4fb0f",
-  kenan: "1628619487925-e9b8fc4c6b08",
-  rauf: "1761980958548-7babac83ef3d",
-  daniel: "1763575647770-863b4822d7e5",
-} as const;
-
 // City and country photos live in lib/geo/photos.ts (with Unsplash attribution).
 
 export const SCENES = {

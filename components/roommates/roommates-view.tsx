@@ -23,6 +23,7 @@ import { useViewer } from "@/lib/store";
 import { EASE } from "@/components/shared/reveal";
 import { euro, formatMonth, initials, unique } from "@/lib/utils";
 import type { Accommodation, Cleaning, Gender, Lifestyle, RoommateGender, Sleep, Smoking, Student } from "@/lib/types";
+import { genderCompatible, roommateScore, roommateSide, type RoommateSide } from "@/lib/match";
 
 const ACCOMMODATION: Accommodation[] = ["Shared apartment", "Student dorm", "Private room", "Studio share"];
 const LIFESTYLE: Lifestyle[] = ["Quiet", "Social", "Sporty", "Loves cooking", "Gamer", "Music", "Pet-friendly", "Homebody"];
@@ -49,37 +50,34 @@ interface Filters {
 }
 const EMPTY: Filters = { gender: "any", country: ANY, city: ANY, uni: ANY, arrival: ANY, budget: MAX_BUDGET, accommodation: [], lifestyle: [], smoking: null, cleaning: null, sleep: null };
 
-const hash = (s: string) => [...s].reduce((a, c) => (a * 31 + c.charCodeAt(0)) % 997, 7);
-
 /** What the matcher needs to know about the signed-in viewer (null for guests). */
 interface Me {
   gender: Gender | null;
   pref: RoommateGender | null;
-}
-
-/** Can these two live together as far as either side's gender preference goes? null = unknown (guest). */
-function genderCompatible(s: Student, me: Me | null): boolean | null {
-  if (!me) return null;
-  const theyAccept = s.roommate!.genderPref !== "same" || (!!me.gender && me.gender === s.gender);
-  const iAccept = me.pref !== "same" || (!!s.gender && s.gender === me.gender);
-  return theyAccept && iAccept;
+  /** The viewer's own roommate answers, when they've filled them in. */
+  side: RoommateSide | null;
 }
 
 /**
- * Compatibility = how well a profile matches the habits you've selected,
- * plus gender compatibility when either of you prefers a same-gender roommate.
+ * Compatibility, or null when there's nothing real to compare:
+ *  - habits selected in the filters → how well the profile fits them (+ gender preference),
+ *  - otherwise, your own roommate answers vs theirs (lib/match.ts),
+ *  - a guest without filters gets no score.
  */
-function compatibility(s: Student, f: Filters, me: Me | null) {
+function compatibility(s: Student, f: Filters, me: Me | null): number | null {
   const r = s.roommate!;
   const checks: boolean[] = [];
-  const g = genderCompatible(s, me);
-  if (g !== null && (r.genderPref === "same" || me?.pref === "same")) checks.push(g);
+  if (me && (r.genderPref === "same" || me.pref === "same")) {
+    checks.push(genderCompatible({ gender: me.gender, genderPref: me.pref ?? "any" }, { gender: s.gender ?? null, genderPref: r.genderPref }));
+  }
   if (f.smoking) checks.push(r.smoking === f.smoking);
   if (f.cleaning) checks.push(r.cleaning === f.cleaning);
   if (f.sleep) checks.push(r.sleep === f.sleep || r.sleep === "Flexible");
   f.lifestyle.forEach((l) => checks.push(r.lifestyle.includes(l)));
-  if (!checks.length) return 72 + (hash(s.id) % 24);
-  return Math.round(55 + (checks.filter(Boolean).length / checks.length) * 44);
+  const filtered = !!(f.smoking || f.cleaning || f.sleep || f.lifestyle.length);
+  if (filtered) return Math.round((checks.filter(Boolean).length / checks.length) * 100);
+  const theirs = roommateSide(s);
+  return me?.side && theirs ? roommateScore(me.side, theirs) : null;
 }
 
 const toggle = <T,>(arr: T[], v: T) => (arr.includes(v) ? arr.filter((x) => x !== v) : [...arr, v]);
@@ -88,7 +86,8 @@ export function RoommatesView() {
   const { t, lang } = useI18n();
   const all = useStudents();
   const viewer = useViewer();
-  const me: Me | null = viewer ? { gender: viewer.gender, pref: viewer.roommateGender } : null;
+  const mine = viewer ? all.find((s) => s.id === viewer.profileId) : undefined;
+  const me: Me | null = viewer ? { gender: viewer.gender, pref: viewer.roommateGender, side: mine ? roommateSide(mine) : null } : null;
   // Your own card isn't a candidate; neither is anyone who only wants a same-gender roommate when that isn't you.
   const POOL = useMemo(
     () => all.filter((s) => s.roommate && s.id !== viewer?.profileId && (s.roommate.genderPref !== "same" || !viewer || viewer.gender === s.gender)),
@@ -124,11 +123,9 @@ export function RoommatesView() {
         (!f.sleep || r.sleep === f.sleep)
       );
     }).map((s) => ({ s, score: compatibility(s, f, me) }));
-    // Real students always come before demo students; the chosen sort applies within each.
     return list.sort(
       (a, b) =>
-        Number(!!a.s.isDemo) - Number(!!b.s.isDemo) ||
-        (sort === "match" ? b.score - a.score : sort === "budget" ? a.s.roommate!.budget - b.s.roommate!.budget : a.s.arrival.localeCompare(b.s.arrival))
+        (sort === "match" ? (b.score ?? -1) - (a.score ?? -1) : sort === "budget" ? a.s.roommate!.budget - b.s.roommate!.budget : a.s.arrival.localeCompare(b.s.arrival))
     );
   }, [f, sort, POOL, viewer]);
 
@@ -267,7 +264,19 @@ export function RoommatesView() {
             </AnimatePresence>
           </motion.div>
 
-          {results.length === 0 && (
+          {results.length === 0 && POOL.length === 0 && (
+            <div className="card mt-6 flex flex-col items-center rounded-[26px] px-6 py-16 text-center" data-testid="roommates-empty">
+              <Home className="size-10 text-lavender" />
+              <p className="mt-4 text-lg font-semibold">{t.roommates.noneYet}</p>
+              <p className="mt-2 max-w-md text-sm text-muted">{t.roommates.noneYetDesc}</p>
+              {!mine?.roommate && (
+                <Button asChild className="mt-6">
+                  <Link href={!viewer ? "/register" : viewer.basics ? "/account#roommate" : "/onboarding"}>{t.profile.addNow}</Link>
+                </Button>
+              )}
+            </div>
+          )}
+          {results.length === 0 && POOL.length > 0 && (
             <div className="card mt-6 flex flex-col items-center rounded-[26px] px-6 py-16 text-center">
               <SearchX className="size-10 text-lavender" />
               <p className="mt-4 text-lg font-semibold">{t.explore.empty}</p>
@@ -292,7 +301,7 @@ function Group({ label, right, children }: { label: string; right?: string; chil
   );
 }
 
-function RoommateCard({ s, score, i }: { s: Student; score: number; i: number }) {
+function RoommateCard({ s, score, i }: { s: Student; score: number | null; i: number }) {
   const { t, lang } = useI18n();
   const r = s.roommate!;
   return (
@@ -309,6 +318,7 @@ function RoommateCard({ s, score, i }: { s: Student; score: number; i: number })
           <SmartImage id={s.photo} alt={s.name} w={700} h={500} className="size-full" label={initials(s.name)} />
         </div>
         <div className="absolute inset-0 bg-gradient-to-t from-[#0c1030] via-[#0c1030]/10 to-transparent" />
+        {score !== null && (
         <div className="glass absolute left-3 top-3 flex items-center gap-2 rounded-full py-1 pl-1 pr-3">
           <span className="relative grid size-8 place-items-center">
             <svg viewBox="0 0 36 36" className="absolute inset-0 -rotate-90">
@@ -318,6 +328,7 @@ function RoommateCard({ s, score, i }: { s: Student; score: number; i: number })
           </span>
           <span className="text-xs font-bold">{score}% <span className="font-normal text-muted">match</span></span>
         </div>
+        )}
       </Link>
 
       <div className="flex flex-1 flex-col p-5">

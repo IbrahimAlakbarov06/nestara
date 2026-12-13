@@ -10,8 +10,8 @@ import { SCENES } from "@/lib/images";
 import { cn } from "@/lib/utils";
 import { tight } from "@/components/shared/tight";
 
-/** `groups` = real number of study groups (shown on the Study Buddy card). */
-export function Features({ groups }: { groups: number }) {
+/** `groups` = real number of study groups (shown on the Study Buddy card; null below the public threshold). */
+export function Features({ groups }: { groups: number | null }) {
   const { t } = useI18n();
   const items = [
     { href: "/roommates", icon: Home, img: SCENES.apartment, ...t.features.roommates, className: "md:row-span-2 md:min-h-[620px]", tag: "01" },
@@ -51,7 +51,7 @@ export function Features({ groups }: { groups: number }) {
                   <it.icon className="size-5 text-lavender" />
                 </span>
                 <span className="flex items-center gap-2">
-                  {it.href === "/study-buddy" && groups > 0 && (
+                  {it.href === "/study-buddy" && groups !== null && (
                     <span className="glass rounded-full px-3 py-1 text-[12px] font-semibold text-lavender-2">{fmt(t.study.groupsCount, { n: groups })}</span>
                   )}
                   <span className="font-mono text-xs tracking-[0.2em] text-white/50">{it.tag}</span>

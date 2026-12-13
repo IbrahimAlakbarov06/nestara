@@ -24,9 +24,9 @@ test("main pages load without errors", async ({ page }) => {
   expect(errors).toEqual([]);
 });
 
-test("§1/§4: Explore lists students; place filters are searchable", async ({ page }) => {
+test("§1/§4: Explore lists real students (or the empty state); place filters are searchable", async ({ page }) => {
   await page.goto("/explore");
-  await expect(page.locator("article").first()).toBeVisible();
+  await expect(page.locator("article").first().or(page.getByTestId("explore-empty"))).toBeVisible();
   await page.getByLabel("Destination", { exact: true }).click();
   await expect(page.locator("[cmdk-list]")).toBeVisible();
 });
@@ -40,20 +40,32 @@ test("§3: login links to forgot password; bad reset links get the friendly page
   await expect(page.getByText("This link has expired or was already used")).toBeVisible();
 });
 
-test("§6: study groups are real (sessions, members, protected create)", async ({ page }) => {
+test("§6: study groups are real (or the empty state); create is protected", async ({ page }) => {
   await page.goto("/study-buddy");
   const card = page.getByTestId("group-card").first();
-  await expect(card).toBeVisible();
-  await expect(card).toContainText(/\d+\/\d+ members/);
-  await page.goto("/study-buddy/g-ielts-7");
-  await expect(page.getByRole("heading", { name: "IELTS 7.5+ Speaking Club" })).toBeVisible();
-  await expect(page.getByText("Join the group to see the chat")).toBeVisible();
+  await expect(card.or(page.getByTestId("study-empty"))).toBeVisible();
+  if (await card.isVisible()) {
+    await expect(card).toContainText(/\d+\/\d+ members/);
+    await card.getByRole("link").first().click();
+    await expect(page.locator("h1").first()).toBeVisible();
+  }
   await page.goto("/study-buddy/new");
   await expect(page).toHaveURL(/\/login\?next=%2Fstudy-buddy%2Fnew/);
 });
 
+test("§1: no mock people or numbers on the homepage", async ({ page }) => {
+  await page.goto("/");
+  for (const s of ["Aylin", "Arjun", "2,400", "94%", "+38", "Neukölln", "avg. shared room"]) {
+    await expect(page.locator("main").getByText(s, { exact: false }), s).toHaveCount(0);
+  }
+});
+
 test("§4: a profile cover is its own city (or a gradient), never Istanbul's photo", async ({ page }) => {
-  await page.goto("/profile/sofia-novak");
+  await page.goto("/explore");
+  const profile = page.getByRole("link", { name: "View profile" }).first();
+  test.skip(!(await profile.isVisible()), "no listed students yet");
+  await profile.click();
+  await page.waitForURL(/\/profile\//);
   const cover = await page.locator("[data-cover]").first().getAttribute("data-cover");
   expect(cover).not.toContain(CITY_PHOTOS.istanbul!.src);
   expect(cover).not.toContain("1524231757912-21f4fe3a7200"); // the old Istanbul fallback

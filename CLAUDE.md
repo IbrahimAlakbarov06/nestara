@@ -8,7 +8,7 @@
   Automated tests use the separate Neon branch in `.env.test.local` (`TEST_DATABASE_URL`) and never production.
 - Env vars (all in README + `.env.example`, validated in `lib/env.ts`): `DATABASE_URL`, `DATABASE_URL_UNPOOLED`,
   `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`, `RESEND_API_KEY` (optional; dev prints emails to the console),
-  `EMAIL_FROM`, `SHOW_DEMO_DATA` (default true, read per request), `UNSPLASH_ACCESS_KEY` (only `npm run geo:photos`).
+  `EMAIL_FROM`, `UNSPLASH_ACCESS_KEY` (only `npm run geo:photos`).
 - Reads: `lib/queries/*` (server-only). Writes: Server Actions in `lib/actions/*` — always Zod-validate,
   call `requireMember()` (signed in + required basics; `requireViewer()` only for profile/onboarding/account)
   first, authorize, and wrap in `run()` so a missing session returns `unauthorized` / missing basics `onboarding`.
@@ -18,9 +18,9 @@
   `useServerAction()`; keep UI instant with optimistic updates, and only refresh from the server after the
   action has answered. `lib/store.tsx` is a per-request client cache (viewer, connection states, unread),
   seeded by the root layout — never a module singleton.
-- Social tables point at `student_profile` (not `user`). Demo rows have `is_demo = true` (profiles with
-  `user_id = NULL`, their groups and posts): every list/page/action that touches profiles, groups or posts must
-  apply `demoFilter()` / `showDemoData()` from `lib/demo.ts` and list real users first.
+- Social tables point at `student_profile` (not `user`). There is no mock data: never hardcode people, avatars,
+  counts, prices or scores in the UI. Public counters go through `publicCount()` (hidden below 10); without real
+  people show the illustrative card (`ProfileTeaser` with `null`); every list needs an empty state.
 - Profiles are listed once `basics_completed_at` is set (required basics); optional extras only affect the
   Roommates / Study partners lists and the completeness meter (`lib/completeness.ts`).
 - Places: store the English name from `lib/geo` (or the user's free text); show `cityLabel()`/`countryLabel()`.

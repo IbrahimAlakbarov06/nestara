@@ -7,12 +7,12 @@ import { Button } from "@/components/ui/button";
 import { Avatar } from "@/components/shared/smart-image";
 import { EASE } from "@/components/shared/reveal";
 import { useI18n } from "@/lib/i18n";
-import { PORTRAITS } from "@/lib/images";
+import type { Student } from "@/lib/types";
 import { tight } from "@/components/shared/tight";
 
-export function FinalCta() {
+/** `faces`: newest real students with a photo. Without any, the avatar stack is left out. */
+export function FinalCta({ faces }: { faces: Pick<Student, "id" | "name" | "photo">[] }) {
   const { t } = useI18n();
-  const faces = Object.entries(PORTRAITS).slice(0, 7);
   return (
     <section className="relative px-3 pb-24 md:px-6 md:pb-32">
       <motion.div
@@ -28,20 +28,22 @@ export function FinalCta() {
         </div>
 
         <div className="relative">
-          <div className="mx-auto flex w-fit -space-x-3">
-            {faces.map(([name, id], i) => (
+          {faces.length > 0 && (
+          <div className="mx-auto mb-10 flex w-fit -space-x-3">
+            {faces.map((f, i) => (
               <motion.div
-                key={id}
+                key={f.id}
                 initial={{ opacity: 0, y: 20, scale: 0.6 }}
                 whileInView={{ opacity: 1, y: 0, scale: 1 }}
                 viewport={{ once: true }}
                 transition={{ delay: 0.3 + i * 0.07, type: "spring", stiffness: 260, damping: 18 }}
               >
-                <Avatar id={id} name={name} className="size-12 ring-4 ring-[#0a0d2c]" />
+                <Avatar id={f.photo} name={f.name} className="size-12 ring-4 ring-[#0a0d2c]" />
               </motion.div>
             ))}
           </div>
-          <h2 className="display mx-auto mt-10 max-w-4xl text-[clamp(2.6rem,7vw,6rem)]">
+          )}
+          <h2 className="display mx-auto max-w-4xl text-[clamp(2.6rem,7vw,6rem)]">
             {tight(t.cta.title1)}
             <br />
             <span className="text-gradient">{tight(t.cta.title2)}</span>

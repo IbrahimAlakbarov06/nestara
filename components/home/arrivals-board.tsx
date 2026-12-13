@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useInView } from "motion/react";
 import { cn } from "@/lib/utils";
+import type { RouteRow } from "@/lib/queries/landing";
 
 const CHARS = "ABCDEFGHIJKLMNOPRSTUVWXYZ→·0123456789";
 
@@ -47,33 +48,53 @@ function FlapText({ text, len, run, baseDelay = 0 }: { text: string; len: number
   );
 }
 
-type Row = { time: string; route: string; n: string; status: "MATCHED" | "BOARDING" | "LANDED" | "ON TIME" };
+type Status = "MATCHED" | "BOARDING" | "LANDED" | "ON TIME" | "OPEN";
+type Row = { time: string; route: string; n: string; status: Status };
 
-const SETS: Row[][] = [
-  [
-    { time: "07:40", route: "BAKU→ISTANBUL", n: "38", status: "MATCHED" },
-    { time: "09:15", route: "BAKU→BERLIN", n: "24", status: "BOARDING" },
-    { time: "11:05", route: "GANJA→WARSAW", n: "12", status: "ON TIME" },
-    { time: "13:30", route: "BAKU→BUDAPEST", n: "19", status: "LANDED" },
-    { time: "16:50", route: "BAKU→MILAN", n: "09", status: "MATCHED" },
-  ],
-  [
-    { time: "06:55", route: "BAKU→ANKARA", n: "27", status: "LANDED" },
-    { time: "10:20", route: "TBILISI→PRAGUE", n: "08", status: "MATCHED" },
-    { time: "12:45", route: "BAKU→LONDON", n: "21", status: "BOARDING" },
-    { time: "15:10", route: "BAKU→VIENNA", n: "11", status: "ON TIME" },
-    { time: "19:35", route: "BAKU→TORONTO", n: "06", status: "MATCHED" },
-  ],
+const MONTHS = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"];
+
+/** Dataset routes (no numbers) that fill the board until enough real routes exist. */
+const FALLBACK: [string, string][] = [
+  ["Baku", "Istanbul"], ["Baku", "Berlin"], ["Ganja", "Warsaw"], ["Baku", "Budapest"], ["Baku", "Milan"],
+  ["Baku", "Ankara"], ["Tbilisi", "Prague"], ["Baku", "London"], ["Baku", "Vienna"], ["Baku", "Toronto"],
 ];
 
-const STATUS_STYLE: Record<Row["status"], string> = {
+const ym = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+
+/** Real route → board row: arrival month as the time, count only from the public threshold, status from the arrival date. */
+function toRow(r: RouteRow): Row {
+  const now = ym();
+  const status: Status = !r.arrival ? "ON TIME" : r.arrival < now ? "LANDED" : r.arrival === now ? "BOARDING" : (r.students ?? 0) > 1 ? "MATCHED" : "ON TIME";
+  const [y, m] = r.arrival?.split("-") ?? [];
+  return {
+    time: y && m ? `${MONTHS[Number(m) - 1]} ${y.slice(2)}` : "—",
+    route: `${r.from}→${r.to}`,
+    n: r.students ? String(r.students).padStart(2, "0") : "--",
+    status,
+  };
+}
+
+/** Up to two boards of five rows: real routes first, then dataset routes without numbers. */
+function boards(routes: RouteRow[]): Row[][] {
+  const real = routes.map(toRow);
+  const seen = new Set(real.map((r) => r.route.toUpperCase()));
+  const filler = FALLBACK.map(([a, b]) => `${a}→${b}`)
+    .filter((route) => !seen.has(route.toUpperCase()))
+    .map((route): Row => ({ time: "—", route, n: "--", status: "OPEN" }));
+  const rows = [...real, ...filler].slice(0, real.length > 5 ? 10 : 5);
+  return rows.length > 5 ? [rows.slice(0, 5), rows.slice(5, 10)] : [rows];
+}
+
+const STATUS_STYLE: Record<Status, string> = {
   MATCHED: "text-orchid",
   BOARDING: "text-amber animate-pulse",
   LANDED: "text-mint",
   "ON TIME": "text-lavender",
+  OPEN: "text-muted",
 };
 
-export function ArrivalsBoard({ title, right, cols }: { title: string; right: string; cols: string[] }) {
+export function ArrivalsBoard({ title, right, cols, routes }: { title: string; right: string; cols: string[]; routes: RouteRow[] }) {
+  const SETS = useMemo(() => boards(routes), [routes]);
   const ref = useRef<HTMLDivElement>(null);
   const inView = useInView(ref, { margin: "-100px" });
   const [set, setSet] = useState(0);
@@ -82,14 +103,15 @@ export function ArrivalsBoard({ title, right, cols }: { title: string; right: st
   useEffect(() => {
     if (!inView) return;
     setRun((r) => r + 1);
+    if (SETS.length < 2) return;
     const id = setInterval(() => {
       setSet((s) => (s + 1) % SETS.length);
       setRun((r) => r + 1);
     }, 7000);
     return () => clearInterval(id);
-  }, [inView]);
+  }, [inView, SETS.length]);
 
-  const rows = SETS[set];
+  const rows = SETS[set] ?? SETS[0]!;
 
   return (
     <div ref={ref} className="card relative overflow-hidden rounded-3xl p-4 md:p-6">

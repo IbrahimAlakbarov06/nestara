@@ -80,6 +80,7 @@ export type ProfileData = z.output<typeof profileSchema>;
 export const ONBOARDING_STEPS = [
   { key: "basics", required: true, fields: ["name", "gender", "fromCity", "fromCountry"] },
   { key: "destination", required: true, fields: ["destCity", "destCountry", "university", "arrival"] },
+  { key: "photo", required: false, fields: [] }, // uploaded on its own (lib/actions/photo.ts)
   { key: "interests", required: false, fields: ["interests", "bio"] },
   { key: "roommate", required: false, fields: ["roommate"] },
   { key: "study", required: false, fields: ["study"] },
@@ -91,6 +92,7 @@ export type OnboardingStepKey = (typeof ONBOARDING_STEPS)[number]["key"];
 export const STEP_SCHEMAS = {
   basics: aboutSchema,
   destination: destinationSchema,
+  photo: z.object({}),
   interests: interestsSchema,
   roommate: z.object({ roommate: roommateSchema.nullable() }),
   study: z.object({ study: studySchema.nullable() }),

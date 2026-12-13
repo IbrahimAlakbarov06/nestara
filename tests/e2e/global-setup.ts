@@ -1,7 +1,7 @@
 import { execSync } from "node:child_process";
 import { rm } from "node:fs/promises";
 import { Pool } from "@neondatabase/serverless";
-import { OUTBOX, testDatabaseUrl } from "./env";
+import { BLOB_DIR, OUTBOX, testDatabaseUrl } from "./env";
 
 /**
  * Rebuild the e2e database from scratch on every run: empty schema → all migrations. No seed:
@@ -24,6 +24,7 @@ export default async function globalSetup() {
   }
 
   await rm(OUTBOX, { recursive: true, force: true });
+  await rm(BLOB_DIR, { recursive: true, force: true });
 
   const env = { ...process.env, DATABASE_URL: url, DATABASE_URL_UNPOOLED: url };
   execSync("npx drizzle-kit migrate", { env, stdio: "pipe" });

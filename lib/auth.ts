@@ -4,6 +4,7 @@ import { nextCookies } from "better-auth/next-js";
 import { after } from "next/server";
 import { APIError, createAuthMiddleware } from "better-auth/api";
 import { eq, inArray } from "drizzle-orm";
+import { deleteAvatar } from "@/lib/blob";
 import { db } from "@/lib/db";
 import * as schema from "@/lib/db/schema";
 import { env } from "@/lib/env";
@@ -121,6 +122,12 @@ export const auth = betterAuth({
           .innerJoin(schema.studentProfile, eq(schema.studentProfile.id, schema.conversationParticipant.profileId))
           .where(eq(schema.studentProfile.userId, user.id));
         await db.delete(schema.conversation).where(inArray(schema.conversation.id, mine));
+        // The uploaded photo lives outside the database.
+        const [p] = await db
+          .select({ photo: schema.studentProfile.photo })
+          .from(schema.studentProfile)
+          .where(eq(schema.studentProfile.userId, user.id));
+        await deleteAvatar(p?.photo);
       },
     },
   },

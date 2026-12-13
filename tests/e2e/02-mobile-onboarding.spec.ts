@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { completeBasics, newUser, register, skipStep } from "./helpers";
+import { completeBasics, newUser, register, skipOptional } from "./helpers";
 
 /** §1 at 375px: onboarding, the completeness meter and the Roommates CTA fit a phone screen. */
 test.use({ viewport: { width: 375, height: 812 }, hasTouch: true, isMobile: true });
@@ -18,9 +18,7 @@ test("onboarding + meter on a 375px phone", async ({ page }, info) => {
   await completeBasics(page, { name: C.name, gender: "Prefer not to say" });
   await noHorizontalOverflow(page);
   await page.screenshot({ path: info.outputPath("2-onboarding-optional.png"), fullPage: true });
-  await skipStep(page);
-  await skipStep(page);
-  await skipStep(page);
+  await skipOptional(page);
   await page.waitForURL(/\/profile\//);
 
   await page.goto("/account");

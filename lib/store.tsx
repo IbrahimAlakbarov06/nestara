@@ -22,6 +22,8 @@ export interface NestaraState {
   setConnection: (profileId: string, state: ConnectionState | null) => void;
   setConnections: (map: Record<string, ConnectionState>) => void;
   setUnread: (n: number) => void;
+  /** Optimistic avatar change (null = removed). */
+  setViewerPhoto: (photo: string | null) => void;
   hydrate: (s: { viewer: Viewer | null; connections: Record<string, ConnectionState>; unread: number }) => void;
 }
 
@@ -41,6 +43,7 @@ const makeStore = (init: Initial) =>
       }),
     setConnections: (connections) => set({ connections }),
     setUnread: (unread) => set({ unread }),
+    setViewerPhoto: (photo) => set((s) => (s.viewer ? { viewer: { ...s.viewer, photo } } : {})),
     hydrate: (x) => set(x),
   }));
 

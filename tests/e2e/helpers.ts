@@ -78,6 +78,11 @@ export async function pickArrival(page: Page) {
 }
 
 /** Skip an optional step and wait until the wizard has moved on (steps animate in/out). */
+/** Skip every optional onboarding step (photo, interests, roommate, study) → the wizard finishes. */
+export async function skipOptional(page: Page) {
+  for (let i = 0; i < 4; i++) await skipStep(page);
+}
+
 export async function skipStep(page: Page) {
   const step = page.getByText(/^Step \d of \d$/);
   const before = await step.textContent();
@@ -95,10 +100,12 @@ export async function findInExplore(page: Page, name: string) {
 }
 
 /**
- * From the first optional step: skip interests, fill the roommate step (optionally "Same gender only"),
+ * From the first optional step: skip photo and interests, fill the roommate step (optionally "Same gender only"),
  * skip study → profile page.
  */
 export async function roommateOnly(page: Page, genderPref: "Same gender only" | "Any gender" = "Any gender") {
+  await expect(page.getByTestId("photo-picker")).toBeVisible();
+  await skipStep(page);
   await expect(page.getByPlaceholder(/What are you studying/)).toBeVisible();
   await skipStep(page);
   await expect(page.getByText("Looking for a roommate?")).toBeVisible();
@@ -148,9 +155,7 @@ export const linkIn = (m: SentEmail) => m.text.split("\n").find((l) => /^https?:
 export async function basicUser(page: Page, u: { email: string; name: string }, basics: Partial<Basics> = {}) {
   await register(page, u.email);
   await completeBasics(page, { name: u.name, ...basics });
-  await skipStep(page);
-  await skipStep(page);
-  await skipStep(page);
+  await skipOptional(page);
   await page.waitForURL(/\/profile\//);
   return new URL(page.url()).pathname;
 }

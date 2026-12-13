@@ -25,6 +25,7 @@ See `.env.example`. Locally they come from Vercel: `vercel link && vercel env pu
 | `BETTER_AUTH_URL` | auth | `http://localhost:3000` locally, `https://nestara-seven.vercel.app` in production. Not set on Preview — derived from `VERCEL_URL` |
 | `RESEND_API_KEY` | password-reset emails | Optional. Without it, development prints emails (with the link) to the server console; production logs a configuration error and sends nothing |
 | `EMAIL_FROM` | password-reset emails | Sender on a domain verified in Resend, e.g. `Nestara <hello@yourdomain.com>`. Default `Nestara <onboarding@resend.dev>` only delivers to your own Resend address |
+| `BLOB_READ_WRITE_TOKEN` | profile photo uploads | Vercel Blob store (connect it to the project, then `vercel env pull`). e2e uses a local folder instead |
 | `UNSPLASH_ACCESS_KEY` | `npm run geo:photos` only | Not needed at runtime |
 | `TEST_DATABASE_URL` | `npm run test:e2e` only | In **`.env.test.local`** (not `.env.local`, which `vercel env pull` overwrites). A separate Neon branch |
 
@@ -65,12 +66,15 @@ npx playwright install chromium                                          # once
 npm run test:e2e
 ```
 - Builds into `.next-e2e` and starts on <http://localhost:3100>, so it never clashes with `npm run dev`.
+  `E2E_REUSE_BUILD=1` reuses that build (only when no source changed); while fixing, run single specs:
+  `npx playwright test tests/e2e/09-photo.spec.ts`.
 - **Never touches production:** `tests/e2e/env.ts` refuses the production endpoint and any URL equal to
   `DATABASE_URL`. Every run **resets** the test branch (drops the schema, runs all migrations). There is no seed: every spec creates its own users and data.
-- Emails are written to `.e2e-outbox/` instead of being sent; rate limits are off. Both switches
+- Emails are written to `.e2e-outbox/` and uploaded photos to `.e2e-blob/` (served by `/api/e2e-blob`, 404
+  elsewhere) instead of Resend/SMTP and Vercel Blob; rate limits are off. Both switches
   (`E2E=1`) are ignored on Vercel.
 - Specs: onboarding & visibility, mobile onboarding, gender, password reset, places/photos/dropdowns,
-  study groups, console errors; `00-real-data` runs first on the empty database (empty states, no mock people or numbers).
+  study groups, console errors, profile photos; `00-real-data` runs first on the empty database (empty states, no mock people or numbers).
 
 ## Deploy
 Pushing to `main` auto-deploys on Vercel. Migrations are **not** run inside `next build` (a failed or
@@ -123,7 +127,7 @@ tests/e2e/                Playwright specs + global setup (test branch reset)
   editable in onboarding. Login errors are always the generic "Invalid email or password". Sign-up, sign-in,
   password change and account deletion are rate-limited (stored in Postgres so it works on serverless).
 - **Onboarding:** two required steps (name, gender, home city/country, destination country/city, university,
-  arrival month) and optional ones (interests & bio, roommate preferences, study goals) with "Skip for now".
+  arrival month) and optional ones (photo, interests & bio, roommate preferences, study goals) with "Skip for now".
   A profile is listed in Explore as soon as the basics are saved; Roommates / Study partners also need that
   section. Without the basics, protected pages and social actions send you to `/onboarding`.
 - **Places:** country → city → university comboboxes from `lib/geo` (44 countries, ~200 cities); anything
@@ -134,6 +138,10 @@ tests/e2e/                Playwright specs + global setup (test branch reset)
 - **Study groups:** create (owner), join / request (private), leave, capacity limit, sessions (viewer's time
   zone, .ics), members-only chat and meeting link; owner edits, manages sessions and members, transfers
   ownership or deletes.
+- **Profile photo:** optional onboarding step and /account (change / remove). The browser crops a square and
+  resizes it to 512 px; the server checks the real file type (magic bytes: JPEG/PNG/WebP), re-encodes it with
+  sharp to a 512×512 WebP without EXIF/GPS, stores it in Vercel Blob (`lib/blob.ts`), saves the URL in
+  `student_profile.photo` and deletes the previous file (also on account deletion).
 - **Guests** can browse everything. Connect / Message / Join / Like / Comment / Post open the auth prompt and
   return to the same page after signing up or logging in.
 - **No mock data:** every person, count and match on the site is real. Public counters are hidden below 10
@@ -146,7 +154,6 @@ tests/e2e/                Playwright specs + global setup (test branch reset)
 
 ## Later
 Email verification and social login plug into `lib/auth.ts` (`emailVerification`, `socialProviders`).
-Profile photos need upload storage (e.g. Vercel Blob).
 
 ## Design tokens
 Defined in `app/globals.css` (`:root` + `@theme`): deep navy base `#05071a`, lavender `#c4b5fd`,

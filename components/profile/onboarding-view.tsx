@@ -14,11 +14,13 @@ import { fmt, useI18n } from "@/lib/i18n";
 import type { OnboardingStep } from "@/lib/types";
 import { safeNext } from "@/lib/validation/auth";
 import { ONBOARDING_STEPS, STEP_SCHEMAS, clearErrors, profileErrors, type ProfileErrors, type ProfileInput } from "@/lib/validation/profile";
+import { PhotoPicker } from "./photo-picker";
 import { BasicsSection, DestinationSection, InterestsSection, RoommateSection, StudySection } from "./profile-fields";
 
 const SECTIONS = {
   basics: BasicsSection,
   destination: DestinationSection,
+  photo: () => <PhotoPicker />,
   interests: InterestsSection,
   roommate: RoommateSection,
   study: StudySection,

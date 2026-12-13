@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { Check, ExternalLink, KeyRound, Loader2, LogOut, Save, Trash2, UserPlus, X } from "lucide-react";
+import { Camera, Check, ExternalLink, KeyRound, Loader2, LogOut, Save, Trash2, UserPlus, X } from "lucide-react";
 import { toast } from "sonner";
 import { PageHeader } from "@/components/shared/page-header";
 import { Reveal } from "@/components/shared/reveal";
@@ -22,6 +22,7 @@ import { useNestara, useViewer } from "@/lib/store";
 import { newPasswordSchema, type AuthErrorCode } from "@/lib/validation/auth";
 import { clearErrors, profileErrors, profileSchema, type ProfileErrors, type ProfileInput } from "@/lib/validation/profile";
 import { CompletenessMeter } from "./completeness-meter";
+import { PhotoPicker } from "./photo-picker";
 import { BasicsSection, DestinationSection, InterestsSection, RoommateSection, StudySection } from "./profile-fields";
 
 function Card({ id, title, icon: Icon, children, delay = 0 }: { id?: string; title: string; icon: typeof Save; children: React.ReactNode; delay?: number }) {
@@ -75,6 +76,9 @@ export function AccountView({ initial, requests: initialRequests }: { initial: P
 
       <section className="mx-auto grid max-w-7xl gap-6 px-5 pb-28 md:px-8 lg:grid-cols-[1fr_380px]">
         <div className="space-y-6">
+          <Card id="photo" title={t.photo.title} icon={Camera}>
+            <PhotoPicker showTitle={false} />
+          </Card>
           <ProfileCard initial={initial} />
         </div>
         <div className="space-y-6 lg:sticky lg:top-[96px] lg:self-start">

@@ -6,7 +6,7 @@ export type Gender = "female" | "male" | "prefer_not_to_say";
 export type RoommateGender = "same" | "any";
 
 /** Onboarding progress: two required steps, then optional ones. */
-export type OnboardingStep = "basics" | "destination" | "interests" | "roommate" | "study" | "done";
+export type OnboardingStep = "basics" | "destination" | "photo" | "interests" | "roommate" | "study" | "done";
 /** Optional profile sections counted by the completeness meter. */
 export type ExtraSection = "interests" | "bio" | "roommate" | "study";
 export type Accommodation = "Shared apartment" | "Student dorm" | "Private room" | "Studio share";

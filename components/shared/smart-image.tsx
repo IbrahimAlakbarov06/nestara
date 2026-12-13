@@ -36,7 +36,8 @@ export function SmartImage({
   label?: string;
   priority?: boolean;
 }) {
-  const url = src || (id ? (/^https?:\/\//.test(id) ? id : unsplash(id, w, h)) : null);
+  // A full/relative URL (uploaded photo, local preview `blob:`) is used as is; anything else is an Unsplash id.
+  const url = src || (id ? (/^(https?:\/\/|blob:|data:image\/|\/)/.test(id) ? id : unsplash(id, w, h)) : null);
   const [failed, setFailed] = useState(!url);
   const [loaded, setLoaded] = useState(false);
   // A new image (e.g. a freshly uploaded avatar) starts over.

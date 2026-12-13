@@ -1,6 +1,6 @@
 import { readFile } from "node:fs/promises";
 import { expect, test, type Browser, type Page } from "@playwright/test";
-import { completeBasics, login, newUser, register, skipStep } from "./helpers";
+import { completeBasics, login, newUser, register, skipOptional } from "./helpers";
 
 /**
  * §6 (brief scenario 4): B creates a study group; A joins; the count updates; A sees the chat;
@@ -19,9 +19,7 @@ async function member(browser: Browser, u: { email: string; name: string }, fres
   if (fresh) {
     await register(page, u.email);
     await completeBasics(page, { name: u.name });
-    await skipStep(page);
-    await skipStep(page);
-    await skipStep(page);
+    await skipOptional(page);
     await page.waitForURL(/\/profile\//);
   } else await login(page, u.email);
   return page;

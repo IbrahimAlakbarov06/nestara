@@ -8,7 +8,7 @@
   Automated tests use the separate Neon branch in `.env.test.local` (`TEST_DATABASE_URL`) and never production.
 - Env vars (all in README + `.env.example`, validated in `lib/env.ts`): `DATABASE_URL`, `DATABASE_URL_UNPOOLED`,
   `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`, `RESEND_API_KEY` (optional; dev prints emails to the console),
-  `EMAIL_FROM`, `UNSPLASH_ACCESS_KEY` (only `npm run geo:photos`).
+  `EMAIL_FROM`, `BLOB_READ_WRITE_TOKEN` (photo uploads), `UNSPLASH_ACCESS_KEY` (only `npm run geo:photos`).
 - Reads: `lib/queries/*` (server-only). Writes: Server Actions in `lib/actions/*` — always Zod-validate,
   call `requireMember()` (signed in + required basics; `requireViewer()` only for profile/onboarding/account)
   first, authorize, and wrap in `run()` so a missing session returns `unauthorized` / missing basics `onboarding`.
@@ -39,6 +39,8 @@
 - Overlays: Lenis ignores `[data-lenis-prevent]`, Radix popper content, listboxes, dialogs and `[cmdk-list]`;
   add `data-lenis-prevent` to any new scrollable overlay. Keep all `@radix-ui/*` packages on one release
   (duplicated `dismissable-layer` breaks popovers inside dialogs). Long lists: `Combobox`; months: `MonthYearPicker`.
+- Profile photos: `uploadPhoto` / `removePhoto` (`lib/actions/photo.ts`) → `lib/photo.ts` (magic-byte sniff, sharp →
+  512×512 WebP, metadata stripped) → `lib/blob.ts`. e2e stores them in `E2E_BLOB_DIR`, never the real Blob store.
 - Images: `SmartImage` / `Avatar` with Unsplash ids (`lib/images.ts`, city/country photos in `lib/geo/photos.ts`
   with attribution); a missing id renders the gradient + initials.
 - Never log or return password hashes, session tokens or secrets.

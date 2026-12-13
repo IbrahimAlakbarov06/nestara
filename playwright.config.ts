@@ -1,7 +1,10 @@
+import { existsSync } from "node:fs";
 import { defineConfig, devices } from "@playwright/test";
-import { BASE_URL, OUTBOX, PORT, testDatabaseUrl } from "./tests/e2e/env";
+import { BASE_URL, BLOB_DIR, OUTBOX, PORT, testDatabaseUrl } from "./tests/e2e/env";
 
 const db = testDatabaseUrl();
+// E2E_REUSE_BUILD=1 skips `next build` when .next-e2e exists (only when no source changed since that build).
+const reuse = process.env.E2E_REUSE_BUILD === "1" && existsSync(".next-e2e/BUILD_ID");
 
 /**
  * e2e against a local production build on the TEST database (never the shared one).
@@ -23,7 +26,7 @@ export default defineConfig({
   },
   projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
   webServer: {
-    command: `npx next build && npx next start -p ${PORT}`,
+    command: reuse ? `npx next start -p ${PORT}` : `npx next build && npx next start -p ${PORT}`,
     url: BASE_URL,
     timeout: 300_000,
     reuseExistingServer: false,
@@ -36,6 +39,7 @@ export default defineConfig({
       NEXT_DIST_DIR: ".next-e2e",
       E2E: "1",
       E2E_OUTBOX: OUTBOX,
+      E2E_BLOB_DIR: BLOB_DIR, // photos go to a local folder, never the real Blob store
     },
   },
 });

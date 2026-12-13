@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { completeBasics, findInExplore, login, newUser, register, skipStep } from "./helpers";
+import { completeBasics, findInExplore, login, newUser, register, skipOptional, skipStep } from "./helpers";
 
 /**
  * §1 acceptance:
@@ -19,9 +19,7 @@ test("A: basics only, extras skipped → listed in Explore", async ({ page }) =>
   await expect(page).toHaveURL(/\/onboarding\?next=%2Faccount/);
 
   await completeBasics(page, { name: A.name, gender: "Female" });
-  await skipStep(page); // interests & bio
-  await skipStep(page); // roommate
-  await skipStep(page); // study → finish
+  await skipOptional(page); // photo, interests & bio, roommate, study → finish
   // Onboarding was opened from /account, so it returns there (?next=), no longer redirected.
   await page.waitForURL(/\/account$/);
 
@@ -45,6 +43,8 @@ test("B: full profile → finds A, connects, messages", async ({ browser }) => {
   const b = await (await browser.newContext()).newPage();
   await register(b, B.email);
   await completeBasics(b, { name: B.name, gender: "Male", destCity: "Riga", destCountry: "Latvia" });
+  await expect(b.getByTestId("photo-picker")).toBeVisible();
+  await skipStep(b); // photo
 
   // Interests & bio (wait for each step's own content: steps animate in and out)
   await expect(b.getByPlaceholder(/What are you studying/)).toBeVisible();

@@ -10,3 +10,4 @@ next-env.d.ts
 .env*
 .vercel
 !.env.example
+.e2e-blob

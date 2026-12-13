@@ -11,6 +11,8 @@ export const BASE_URL = `http://localhost:${PORT}`;
 export const TEST_EMAIL_DOMAIN = "e2e.nestara.test";
 /** The e2e build writes emails here instead of sending them (see lib/email/send.ts). */
 export const OUTBOX = `${process.cwd()}/.e2e-outbox`;
+/** The e2e build stores uploaded photos here instead of Vercel Blob (see lib/blob.ts). */
+export const BLOB_DIR = `${process.cwd()}/.e2e-blob`;
 
 /** The shared Dev/Preview/Production Neon endpoint. e2e must never run against it. */
 const PRODUCTION_ENDPOINT = "ep-patient-leaf";

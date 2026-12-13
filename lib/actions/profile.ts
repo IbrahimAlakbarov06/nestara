@@ -53,6 +53,8 @@ function columnsFor(step: OnboardingStepKey, d: Record<string, unknown>): Profil
       const x = d as { destCity: string; destCountry: string; university: string; arrival: string };
       return { destCity: x.destCity, destCountry: x.destCountry, university: x.university, arrival: x.arrival };
     }
+    case "photo":
+      return {};
     case "interests": {
       const x = d as { interests: string[]; bio: string };
       return { interests: Array.from(new Set(x.interests)), bio: x.bio || null };

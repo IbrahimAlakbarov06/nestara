@@ -1,6 +1,6 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { CITY_PHOTOS } from "../../lib/geo/photos";
-import { completeBasics, newUser, pickArrival, pickCombo, register, skipStep } from "./helpers";
+import { completeBasics, newUser, pickArrival, pickCombo, register, skipOptional } from "./helpers";
 
 /**
  * §4 (brief scenarios 5 + 6):
@@ -9,9 +9,7 @@ import { completeBasics, newUser, pickArrival, pickCombo, register, skipStep } f
  *  - Dropdown lists scroll with the mouse wheel (and the page behind them doesn't).
  */
 async function finishWithSkips(page: Page) {
-  await skipStep(page);
-  await skipStep(page);
-  await skipStep(page);
+  await skipOptional(page);
   await page.waitForURL(/\/profile\//);
 }
 

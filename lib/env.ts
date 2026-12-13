@@ -15,6 +15,9 @@ const schema = z.object({
   // Email (Resend). Without a key, development prints emails to the server console instead.
   RESEND_API_KEY: z.string().min(1).optional(),
   EMAIL_FROM: z.string().min(3).default("Nestara <onboarding@resend.dev>"),
+  // Profile photos (Vercel Blob). e2e sets E2E_BLOB_DIR instead and never touches the real store.
+  BLOB_READ_WRITE_TOKEN: z.string().min(1).optional(),
+  E2E_BLOB_DIR: z.string().min(1).optional(),
   VERCEL_ENV: z.enum(["production", "preview", "development"]).optional(),
   VERCEL_URL: z.string().optional(),
   VERCEL_BRANCH_URL: z.string().optional(),

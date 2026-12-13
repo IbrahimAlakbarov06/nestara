@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { completeBasics, filterChip, newUser, register, roommateCard, roommateOnly } from "./helpers";
+import { completeBasics, filterChip, newUser, register, roommateCard, roommateOnly, skipStep } from "./helpers";
 import type { Browser } from "@playwright/test";
 
 /**
@@ -28,7 +28,8 @@ async function roommate(browser: Browser, u: { email: string; name: string }, ge
 test("P: 'prefer not to say' can't pick 'Same gender only'", async ({ page }) => {
   await register(page, P.email);
   await completeBasics(page, { name: P.name, gender: "Prefer not to say" });
-  await page.getByRole("button", { name: "Skip for now" }).click();
+  await skipStep(page); // photo
+  await skipStep(page); // interests
   await page.getByRole("button", { name: "Yes" }).click();
   await expect(page.getByText("Pick female or male under “About you”")).toBeVisible();
   await page.getByRole("button", { name: "Same gender only", exact: true }).click(); // disabled: no effect

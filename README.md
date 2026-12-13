@@ -49,7 +49,6 @@ npm run dev                  # http://localhost:3000
 | `typecheck` | `tsc --noEmit` |
 | `db:generate` | Generate a new SQL migration from `lib/db/*.ts` into `drizzle/` (commit it) |
 | `db:migrate` | Apply pending migrations using `DATABASE_URL_UNPOOLED` |
-| `db:purge-demo` | One-off: delete the old seeded demo rows (`is_demo`). Dry run by default (counts, rolled back); `--target e2e\|production`, `--apply`, and `--confirm-production` for production |
 | `db:studio` | Drizzle Studio |
 | `auth:generate` | Regenerate `lib/db/auth-schema.ts` with the Better Auth CLI after changing auth plugins/fields (keep the 2-line header) |
 | `test:e2e` | Playwright end-to-end tests (see below) |
@@ -115,7 +114,7 @@ lib/
   data/content.ts         static product config (destinations, community groups, topics)
   i18n.tsx                EN / AZ dictionaries
 drizzle/                  committed SQL migrations
-scripts/                  purge-demo.ts (one-off), fetch-city-images.ts, check-images.ts
+scripts/                  fetch-city-images.ts, check-images.ts
 tests/e2e/                Playwright specs + global setup (test branch reset)
 ```
 

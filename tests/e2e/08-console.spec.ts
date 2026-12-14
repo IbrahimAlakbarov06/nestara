@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { basicUser, createGroup, newUser } from "./helpers";
+import { basicUser, createGroup, hydrated, newUser } from "./helpers";
 
 /** §8 quality bar: no console errors or uncaught exceptions in the browser on the main pages. */
 function watch(page: Page) {
@@ -14,7 +14,7 @@ function watch(page: Page) {
 async function visit(page: Page, paths: string[]) {
   for (const p of paths) {
     await page.goto(p);
-    await page.waitForLoadState("networkidle");
+    await hydrated(page);
     // Scroll through so lazy images and in-view animations run too.
     await page.evaluate(async () => {
       for (let y = 0; y < document.body.scrollHeight; y += 700) {

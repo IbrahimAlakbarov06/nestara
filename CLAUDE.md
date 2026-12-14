@@ -7,7 +7,8 @@
 - Dev, Preview and Production share ONE Neon database — local testing writes production data. Clean up test users.
   Automated tests use the separate Neon branch in `.env.test.local` (`TEST_DATABASE_URL`) and never production.
 - Env vars (all in README + `.env.example`, validated in `lib/env.ts`): `DATABASE_URL`, `DATABASE_URL_UNPOOLED`,
-  `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`, `RESEND_API_KEY` (optional; dev prints emails to the console),
+  `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`, `SMTP_USER`/`SMTP_PASSWORD` (Gmail SMTP; `RESEND_API_KEY` instead when
+  set; with neither, dev prints emails to the console; logs carry provider codes only, never addresses),
   `EMAIL_FROM`, `BLOB_READ_WRITE_TOKEN` (photo uploads), `UNSPLASH_ACCESS_KEY` (only `npm run geo:photos`).
 - Reads: `lib/queries/*` (server-only). Writes: Server Actions in `lib/actions/*` — always Zod-validate,
   call `requireMember()` (signed in + required basics; `requireViewer()` only for profile/onboarding/account)
@@ -25,6 +26,10 @@
   Roommates / Study partners lists and the completeness meter (`lib/completeness.ts`).
 - Places: store the English name from `lib/geo` (or the user's free text); show `cityLabel()`/`countryLabel()`.
   Covers go through `CityCover` (city photo → country photo → gradient). Never fall back to another city's photo.
+- Community: city groups in `community_group` / `community_membership` (`lib/queries/community.ts`); call
+  `syncCityGroup()` in every transaction that saves a destination. "general" has no row.
+- Polling: GET routes + `usePoller()` only, never Server Actions or `router.refresh()` on a timer. In correlated
+  subqueries write outer columns as `sql.raw('"table"."column"')` (Drizzle renders bare names there).
 - Study groups: `host_id` is the owner (also a member with role "owner"). Group chats are `conversation.type =
   'group'` without participant rows — access is checked through active membership.
 - Schema changes: edit `lib/db/app-schema.ts` → `npm run db:generate` → commit `drizzle/` → `npm run db:migrate`.

@@ -35,8 +35,8 @@ export function PageHeader({
           ✦ {eyebrow}
         </motion.p>
         <motion.h1
-          initial={{ opacity: 0, y: 30, filter: "blur(10px)" }}
-          animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
+          initial={{ opacity: 0, y: 30 }}
+          animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 1, delay: 0.08, ease: EASE }}
           className="display mt-5 max-w-4xl text-[clamp(2.4rem,6vw,5rem)]"
         >

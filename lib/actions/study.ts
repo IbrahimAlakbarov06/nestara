@@ -309,13 +309,3 @@ export async function sendGroupMessage(groupId: string, text: string): Promise<A
   });
 }
 
-/** Polling (~every 4s on the group page): messages newer than `after`. */
-export async function pollGroupChat(groupId: string, after: string | null): Promise<ActionResult<GroupChatMessage[]>> {
-  return run(async () => {
-    const c = await memberChat(groupId);
-    if (!c.ok) return c.error;
-    const chat = c.value;
-    const since = after && !Number.isNaN(Date.parse(after)) ? new Date(after) : undefined;
-    return ok(await getGroupChat(chat.groupId, since));
-  });
-}

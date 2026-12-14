@@ -7,12 +7,14 @@ import { Avatar } from "@/components/shared/smart-image";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useServerAction } from "@/components/auth/use-action";
-import { pollGroupChat, sendGroupMessage } from "@/lib/actions/study";
+import { sendGroupMessage } from "@/lib/actions/study";
+import { getJson, usePoller } from "@/lib/use-poller";
 import { useI18n } from "@/lib/i18n";
 import type { GroupChatMessage } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
 const POLL_MS = 4000;
+const CHAT_LIMIT = 100; // like the first page: older messages drop off the top
 
 /** Members-only group chat. Polls like /messages; sending is optimistic. */
 export function GroupChat({ groupId, initial, meId }: { groupId: string; initial: GroupChatMessage[]; meId: string }) {
@@ -24,29 +26,27 @@ export function GroupChat({ groupId, initial, meId }: { groupId: string; initial
   const list = useRef<HTMLDivElement>(null);
   const last = useRef(initial.at(-1)?.createdAt ?? null);
 
-  // Poll for new messages while the page is visible.
-  useEffect(() => {
-    let stop = false;
-    const tick = async () => {
-      if (document.hidden) return;
-      const r = await pollGroupChat(groupId, last.current).catch(() => null);
-      if (stop || !r?.ok || !r.data.length) return;
+  // Poll for new messages (GET, one request at a time, paused while the tab is hidden).
+  const pollNow = usePoller(
+    (signal) =>
+      getJson<{ messages: GroupChatMessage[]; cursor: string }>(
+        `/api/groups/${groupId}/messages?since=${encodeURIComponent(last.current ?? new Date(0).toISOString())}`,
+        signal
+      ),
+    (r) => {
+      last.current = r.cursor;
+      if (!r.messages.length) return;
       setMessages((prev) => {
         const seen = new Set(prev.map((m) => m.id));
-        const fresh = r.data.filter((m) => !seen.has(m.id));
+        const fresh = r.messages.filter((m) => !seen.has(m.id));
         if (!fresh.length) return prev;
         // Drop optimistic copies of messages that just arrived for real.
         const pending = (m: GroupChatMessage) => m.id.startsWith("tmp-") && fresh.some((f) => f.senderId === m.senderId && f.text === m.text);
-        return [...prev.filter((m) => !pending(m)), ...fresh];
+        return [...prev.filter((m) => !pending(m)), ...fresh].slice(-CHAT_LIMIT);
       });
-      last.current = r.data.at(-1)!.createdAt;
-    };
-    const id = setInterval(tick, POLL_MS);
-    return () => {
-      stop = true;
-      clearInterval(id);
-    };
-  }, [groupId]);
+    },
+    { interval: POLL_MS }
+  );
 
   // Keep the newest message in view.
   useEffect(() => {
@@ -71,6 +71,7 @@ export function GroupChat({ groupId, initial, meId }: { groupId: string; initial
     // A poll may already have delivered it: never show it twice.
     setMessages((m) => (m.some((x) => x.id === r.id) ? m.filter((x) => x.id !== tmp.id) : m.map((x) => (x.id === tmp.id ? r : x))));
     if (!last.current || r.createdAt > last.current) last.current = r.createdAt;
+    pollNow();
   };
 
   const time = (iso: string) => new Date(iso).toLocaleTimeString(lang === "az" ? "az-AZ" : "en-GB", { hour: "2-digit", minute: "2-digit" });

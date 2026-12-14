@@ -53,7 +53,15 @@ export function GroupView({ group: g }: { group: GroupDetail }) {
   const call = useServerAction();
   const mode = useModeLabel();
   const when = useSessionTime();
+  // Joining/leaving changes what the server shows (chat, meeting link, members): reload the group then.
   const m = useMembership(g, () => router.refresh());
+  // Owner actions update these lists locally instead of reloading the whole page.
+  const [lists, setLists] = useState({ sessions: g.sessions, members: g.memberList, requests: g.requests });
+  const [lastG, setLastG] = useState(g);
+  if (lastG !== g) {
+    setLastG(g);
+    setLists({ sessions: g.sessions, members: g.memberList, requests: g.requests });
+  }
   const isOwner = g.viewer.role === "owner" && m.status === "active";
   const isMember = m.status === "active";
   const [confirm, setConfirm] = useState<Confirm>(null);
@@ -73,18 +81,30 @@ export function GroupView({ group: g }: { group: GroupDetail }) {
   const memberAction = async (p: GroupMember, kind: "approve" | "decline" | "remove" | "owner") => {
     const name = p.student.name.split(" ")[0]!;
     setBusyMember(p.student.id);
-    const ok =
-      kind === "approve"
-        ? await call(approveRequest(g.id, p.student.id))
-        : kind === "owner"
-          ? await call(transferOwnership(g.id, p.student.id))
-          : await call(removeMember(g.id, p.student.id));
+    const id = p.student.id;
+    if (kind === "owner") {
+      const ok = await call(transferOwnership(g.id, id));
+      setBusyMember(null);
+      if (!ok) return;
+      toast.success(fmt(t.study.toasts.transferred, { name }));
+      return router.refresh(); // roles and every owner control change
+    }
+    const r = await call(kind === "approve" ? approveRequest(g.id, id) : removeMember(g.id, id));
     setBusyMember(null);
-    if (!ok) return;
+    if (!r) return;
+    setLists((l) => ({
+      ...l,
+      requests: l.requests.filter((x) => x.student.id !== id),
+      members:
+        kind === "approve"
+          ? [...l.members, { ...p, role: "member", since: new Date().toISOString() }]
+          : kind === "remove"
+            ? l.members.filter((x) => x.student.id !== id)
+            : l.members,
+    }));
+    m.setMembers(r.members);
     if (kind === "approve") toast.success(fmt(t.study.toasts.approved, { name }));
-    else if (kind === "owner") toast.success(fmt(t.study.toasts.transferred, { name }));
     else if (kind === "remove") toast.message(fmt(t.study.toasts.removed, { name }));
-    router.refresh();
   };
 
   const addToCalendar = (s: GroupSession) => {
@@ -130,8 +150,8 @@ export function GroupView({ group: g }: { group: GroupDetail }) {
             )}
           </motion.div>
           <motion.h1
-            initial={{ opacity: 0, y: 30, filter: "blur(10px)" }}
-            animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
+            initial={{ opacity: 0, y: 30 }}
+            animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 1, delay: 0.05, ease: EASE }}
             className="display mt-4 max-w-4xl text-[clamp(2.2rem,6vw,4.2rem)]"
           >
@@ -168,8 +188,7 @@ export function GroupView({ group: g }: { group: GroupDetail }) {
                         run: async () => {
                           if (!(await call(deleteGroup(g.id)))) return;
                           toast.message(t.study.toasts.deleted);
-                          router.push("/study-buddy?tab=mine");
-                          router.refresh();
+                          router.push("/study-buddy?tab=mine"); // a dynamic page: fetched fresh
                         },
                       })
                     }
@@ -201,11 +220,11 @@ export function GroupView({ group: g }: { group: GroupDetail }) {
                 </Button>
               )}
             </div>
-            {g.sessions.length === 0 ? (
+            {lists.sessions.length === 0 ? (
               <p className="mt-4 text-sm text-muted">{isOwner ? t.study.noSessionsOwner : t.study.noSessions}</p>
             ) : (
               <ul className="mt-4 divide-y divide-white/[0.06]">
-                {g.sessions.map((s) => (
+                {lists.sessions.map((s) => (
                   <li key={s.id} className="flex flex-col gap-3 py-4 first:pt-1 last:pb-0 sm:flex-row sm:items-center" data-testid="session">
                     <div className="min-w-0 flex-1">
                       <p className="flex items-center gap-2 font-semibold">
@@ -249,9 +268,10 @@ export function GroupView({ group: g }: { group: GroupDetail }) {
                                 desc: `${when(s.startsAt)} · ${s.topic}`,
                                 action: t.study.deleteSession,
                                 run: async () => {
-                                  if (!(await call(deleteSession(g.id, s.id)))) return;
+                                  const before = lists.sessions;
+                                  setLists((l) => ({ ...l, sessions: l.sessions.filter((x) => x.id !== s.id) }));
+                                  if (!(await call(deleteSession(g.id, s.id)))) return setLists((l) => ({ ...l, sessions: before }));
                                   toast.message(t.study.toasts.sessionDeleted);
-                                  router.refresh();
                                 },
                               })
                             }
@@ -297,13 +317,13 @@ export function GroupView({ group: g }: { group: GroupDetail }) {
             </Reveal>
           )}
 
-          {isOwner && g.requests.length > 0 && (
+          {isOwner && lists.requests.length > 0 && (
             <Reveal className="card rounded-[28px] border-orchid/30 p-6">
               <p className="eyebrow">
-                ✦ {t.study.requestsTitle} · {g.requests.length}
+                ✦ {t.study.requestsTitle} · {lists.requests.length}
               </p>
               <ul className="mt-4 space-y-3">
-                {g.requests.map((r) => (
+                {lists.requests.map((r) => (
                   <li key={r.student.id} className="flex items-center gap-3">
                     <PersonLink p={r} />
                     <div className="ml-auto flex gap-1">
@@ -325,7 +345,7 @@ export function GroupView({ group: g }: { group: GroupDetail }) {
               ✦ {t.study.membersTitle} · {m.members}
             </p>
             <ul className="mt-4 space-y-3">
-              {g.memberList.map((p) => (
+              {lists.members.map((p) => (
                 <li key={p.student.id} className="flex items-center gap-3" data-testid="member">
                   <PersonLink p={p} you={p.student.id === viewer?.profileId} />
                   {isOwner && p.role !== "owner" && (
@@ -355,7 +375,7 @@ export function GroupView({ group: g }: { group: GroupDetail }) {
                 </li>
               ))}
             </ul>
-            {g.visibility === "private" && !isMember && g.memberList.length < m.members && (
+            {g.visibility === "private" && !isMember && lists.members.length < m.members && (
               <p className="mt-4 flex items-center gap-1.5 text-[12px] text-muted-2">
                 <Lock className="size-3.5" /> {t.study.membersOnly}
               </p>

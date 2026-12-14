@@ -117,8 +117,8 @@ export function Hero({ data, match }: { data: LandingData; match: { me: Student;
           </h1>
 
           <motion.p
-            initial={{ opacity: 0, y: 20, filter: "blur(6px)" }}
-            animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 1, delay: 0.95, ease: EASE }}
             className="mt-7 max-w-xl text-[17px] leading-relaxed text-muted md:text-lg"
           >

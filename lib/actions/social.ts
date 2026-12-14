@@ -5,6 +5,7 @@ import { z } from "zod";
 import { db } from "@/lib/db";
 import {
   comment,
+  communityMembership,
   connection,
   conversation,
   conversationParticipant,
@@ -13,7 +14,8 @@ import {
   postLike,
   studentProfile,
 } from "@/lib/db/schema";
-import { COMMUNITY_GROUP_IDS, TOPICS } from "@/lib/data/content";
+import { TOPICS } from "@/lib/data/content";
+import { GENERAL_GROUP, groupExists } from "@/lib/queries/community";
 import { listConversations } from "@/lib/queries/social";
 import { getUnreadCount, requireMember } from "@/lib/queries/viewer";
 import type { Comment, Conversation, Message, Post, Student } from "@/lib/types";
@@ -26,7 +28,7 @@ const id = z.string().min(1).max(64);
 const postSchema = z.object({
   title: z.string().trim().min(3).max(140),
   body: z.string().trim().min(1).max(4000),
-  group: z.enum(COMMUNITY_GROUP_IDS as [string, ...string[]]),
+  group: z.string().regex(/^[a-z0-9-]{2,90}$/),
   topic: z.enum(TOPICS.map((t) => t.id) as [Post["topic"], ...Post["topic"][]]),
 });
 
@@ -35,6 +37,7 @@ export async function createPost(input: z.input<typeof postSchema>): Promise<Act
     const viewer = await requireMember();
     const r = postSchema.safeParse(input);
     if (!r.success) return fail("invalid");
+    if (!(await groupExists(r.data.group))) return fail("invalid"); // any signed-in member may post in any group
     const [p] = await db.insert(post).values({ authorId: viewer.profileId, ...r.data }).returning();
     return ok({
       id: p!.id,
@@ -204,18 +207,42 @@ export async function sendMessage(conversationId: string, text: string): Promise
   });
 }
 
-/** Polling endpoint for /messages (~every 4s): marks the open thread read and returns the inbox. */
-export async function pollInbox(activeConversationId: string | null): Promise<ActionResult<{ conversations: Conversation[]; people: Student[]; unread: number }>> {
+/** Mark a conversation read (opening it, or new messages arriving while it is open). */
+export async function markRead(conversationId: string): Promise<ActionResult<true>> {
   return run(async () => {
     const viewer = await requireMember();
-    const active = activeConversationId ? id.safeParse(activeConversationId) : null;
-    if (active?.success) {
-      await db
-        .update(conversationParticipant)
-        .set({ lastReadAt: sql`greatest(${conversationParticipant.lastReadAt}, now())` })
-        .where(and(eq(conversationParticipant.conversationId, active.data), eq(conversationParticipant.profileId, viewer.profileId)));
-    }
-    const [{ conversations, people }, unread] = await Promise.all([listConversations(viewer.profileId), getUnreadCount(viewer.profileId)]);
-    return ok({ conversations, people, unread });
+    const r = id.safeParse(conversationId);
+    if (!r.success) return fail("invalid");
+    await db
+      .update(conversationParticipant)
+      .set({ lastReadAt: sql`greatest(${conversationParticipant.lastReadAt}, now())` })
+      .where(and(eq(conversationParticipant.conversationId, r.data), eq(conversationParticipant.profileId, viewer.profileId)));
+    return ok(true);
+  });
+}
+
+/* ───────── Community city groups ───────── */
+
+/** Join a city group by hand (kept when the destination changes). */
+export async function joinCommunityGroup(groupId: string): Promise<ActionResult<true>> {
+  return run(async () => {
+    const viewer = await requireMember();
+    const g = id.safeParse(groupId);
+    if (!g.success || g.data === GENERAL_GROUP || !(await groupExists(g.data))) return fail("invalid");
+    await db.insert(communityMembership).values({ groupId: g.data, profileId: viewer.profileId, source: "manual" }).onConflictDoNothing();
+    return ok(true);
+  });
+}
+
+/** Leave a group joined by hand. The destination's own group follows the profile and can't be left. */
+export async function leaveCommunityGroup(groupId: string): Promise<ActionResult<true>> {
+  return run(async () => {
+    const viewer = await requireMember();
+    const g = id.safeParse(groupId);
+    if (!g.success) return fail("invalid");
+    await db
+      .delete(communityMembership)
+      .where(and(eq(communityMembership.groupId, g.data), eq(communityMembership.profileId, viewer.profileId), eq(communityMembership.source, "manual")));
+    return ok(true);
   });
 }

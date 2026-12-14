@@ -16,7 +16,9 @@ export default defineConfig({
   fullyParallel: false,
   workers: 1,
   retries: 0,
-  timeout: 60_000,
+  timeout: 60_000, // per test; a hang fails fast instead of blocking the run
+  // Whole run. The full suite needs ~11 min: E2E_GLOBAL_TIMEOUT_MIN=20 npm run test:e2e
+  globalTimeout: Number(process.env.E2E_GLOBAL_TIMEOUT_MIN ?? 10) * 60_000,
   expect: { timeout: 10_000 },
   reporter: [["list"], ["html", { open: "never" }]],
   use: {

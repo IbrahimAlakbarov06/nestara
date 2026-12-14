@@ -117,7 +117,10 @@ export function useMembership(g: StudyGroup, onChange?: (m: Membership) => void)
     toast.message(prev.status === "requested" ? t.study.toasts.requestCancelled : fmt(t.toast.left, { title: g.title }));
   };
 
-  return { ...state, busy, join, leave, full: state.members >= g.capacity };
+  /** The member count changed for another reason (owner approved / removed someone). */
+  const setMembers = (members: number) => setState((s) => ({ ...s, members }));
+
+  return { ...state, busy, join, leave, setMembers, full: state.members >= g.capacity };
 }
 
 export function MemberBar({ members, capacity, className }: { members: number; capacity: number; className?: string }) {

@@ -38,8 +38,10 @@ test("empty states on every list", async ({ page }) => {
   await expect(page.getByRole("link", { name: "Create the first group" })).toBeVisible();
   await page.goto("/community");
   await expect(page.getByTestId("community-empty")).toHaveText("No posts yet — be the first to post");
-  await page.locator("aside").getByRole("button", { name: /Berlin Students/ }).click();
-  await expect(page.getByTestId("community-empty")).toHaveText("Be the first to post in Berlin");
+  // No city groups without members or posts: only "All groups" and "Moving Abroad 101".
+  const groups = page.getByTestId("community-groups").getByRole("button");
+  await expect(groups).toHaveCount(2);
+  await expect(groups.nth(1)).toContainText("Moving Abroad 101");
   await expect(page.getByText("No arrivals yet")).toBeAttached();
 });
 
@@ -67,7 +69,7 @@ async function roommate(browser: Browser, u: { email: string; name: string }) {
 }
 
 test("hero match card: a real match and score for a signed-in roommate, counters stay hidden below 10", async ({ browser }) => {
-  test.setTimeout(120_000);
+  test.setTimeout(90_000); // two users sign up and onboard
   const other = await roommate(browser, newUser("mate"));
   await other.context().close();
   const me = await roommate(browser, newUser("seeker"));

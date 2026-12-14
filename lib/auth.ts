@@ -9,7 +9,7 @@ import { db } from "@/lib/db";
 import * as schema from "@/lib/db/schema";
 import { env } from "@/lib/env";
 import { resetPasswordEmail } from "@/lib/email/reset-password";
-import { sendEmail } from "@/lib/email/send";
+import { EmailError, sendEmail } from "@/lib/email/send";
 import {
   PASSWORD_MAX,
   PASSWORD_MIN,
@@ -99,7 +99,8 @@ export const auth = betterAuth({
         await sendEmail(resetPasswordEmail({ to: user.email, name: user.name, url, locale }));
       } catch (e) {
         // Never surface delivery problems to the requester (the answer must not depend on the account).
-        console.error("[auth] reset email failed:", e instanceof Error ? e.message : e);
+        // EmailError messages carry provider codes only; anything else is reduced to its type.
+        console.error("[auth] reset email failed:", e instanceof EmailError ? e.message : e instanceof Error ? e.name : "unknown");
       }
     },
     // Later: requireEmailVerification goes here.

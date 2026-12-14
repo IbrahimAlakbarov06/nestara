@@ -1,12 +1,15 @@
 "use client";
 
+import { MotionConfig } from "motion/react";
 import { Toaster } from "sonner";
 import { AuthPromptProvider } from "@/components/auth/auth-prompt";
 import { ProfileBanner } from "@/components/auth/profile-banner";
 import { I18nProvider } from "@/lib/i18n";
 import { NestaraProvider, type NestaraState } from "@/lib/store";
+import { HydrationMark } from "./hydration-mark";
 import { LocaleSync } from "./locale-sync";
 import { SmoothScroll } from "./smooth-scroll";
+import { UnreadPoller } from "./unread-poller";
 
 export function Providers({
   initial,
@@ -16,11 +19,14 @@ export function Providers({
   children: React.ReactNode;
 }) {
   return (
+    <MotionConfig reducedMotion="user">
     <I18nProvider>
       <NestaraProvider initial={initial}>
         <AuthPromptProvider>
           <SmoothScroll />
           <LocaleSync />
+          <UnreadPoller />
+          <HydrationMark />
           {children}
           <ProfileBanner />
           <Toaster
@@ -36,5 +42,6 @@ export function Providers({
         </AuthPromptProvider>
       </NestaraProvider>
     </I18nProvider>
+    </MotionConfig>
   );
 }

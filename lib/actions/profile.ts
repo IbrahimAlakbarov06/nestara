@@ -4,6 +4,7 @@ import { eq, sql } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { studentProfile, user } from "@/lib/db/schema";
 import { completeness } from "@/lib/completeness";
+import { syncCityGroup } from "@/lib/queries/community";
 import { requireViewer } from "@/lib/queries/viewer";
 import type { OnboardingStep } from "@/lib/types";
 import {
@@ -129,6 +130,7 @@ export async function saveOnboardingStep(
         .set({ ...patch, onboardingStep: furthest(cur.step, next) })
         .where(eq(studentProfile.id, viewer.profileId));
       if (patch.name) await tx.update(user).set({ name: patch.name }).where(eq(user.id, viewer.userId));
+      if (step === "destination") await syncCityGroup(tx, viewer.profileId, patch.destCountry, patch.destCity);
       await refreshCompletion(tx, viewer.profileId);
       const [r] = await tx
         .select({ at: studentProfile.basicsCompletedAt })
@@ -163,6 +165,7 @@ export async function saveProfile(input: ProfileInput): Promise<ActionResult<{ i
         .where(eq(studentProfile.id, viewer.profileId));
       // Keep Better Auth's display name in sync.
       await tx.update(user).set({ name: d.name }).where(eq(user.id, viewer.userId));
+      await syncCityGroup(tx, viewer.profileId, d.destCountry, d.destCity); // moves the auto city group, keeps manual ones
       await refreshCompletion(tx, viewer.profileId);
     });
 

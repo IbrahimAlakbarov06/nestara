@@ -151,6 +151,13 @@ html.lenis, html.lenis body { height: auto; }
   .glass-strong {
     background: linear-gradient(160deg, rgba(27, 32, 78, 0.92), rgba(14, 18, 50, 0.9));
   }
+  /* Phones: a large backdrop blur on every glass panel costs a full repaint per scrolled frame. */
+  @media (max-width: 767px) {
+    .glass {
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+    }
+  }
   .card {
     background: linear-gradient(180deg, rgba(21, 27, 69, 0.75), rgba(12, 16, 46, 0.75));
     border: 1px solid var(--border);

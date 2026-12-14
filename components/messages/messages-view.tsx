@@ -8,7 +8,9 @@ import { Avatar } from "@/components/shared/smart-image";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useServerAction } from "@/components/auth/use-action";
-import { pollInbox, sendMessage } from "@/lib/actions/social";
+import { markRead, sendMessage } from "@/lib/actions/social";
+import type { InboxDelta } from "@/lib/queries/social";
+import { getJson, usePoller } from "@/lib/use-poller";
 import { fmt, useI18n } from "@/lib/i18n";
 import { useNestara, useViewer } from "@/lib/store";
 import { chatTime, cn } from "@/lib/utils";
@@ -28,6 +30,7 @@ export function MessagesView({
   const { t, lang } = useI18n();
   const viewer = useViewer();
   const setUnread = useNestara((s) => s.setUnread);
+  const unreadTotal = useNestara((s) => s.unread);
   const call = useServerAction();
   const [conversations, setConversations] = useState(initialConversations);
   const [people, setPeople] = useState(() => new Map(initialPeople.map((p) => [p.id, p])));
@@ -44,36 +47,67 @@ export function MessagesView({
   const active = conversations.find((c) => c.id === activeId) ?? null;
   const other = active ? people.get(active.withId) : null;
 
-  /** Merge server state, keeping optimistic (temp-) messages that haven't been confirmed yet. */
-  const poll = useCallback(async () => {
-    const r = await pollInbox(activeRef.current);
-    if (!r.ok) return;
-    setPeople((prev) => {
-      const next = new Map(prev);
-      r.data.people.forEach((p) => next.set(p.id, p));
-      return next;
-    });
-    setConversations((prev) =>
-      r.data.conversations.map((c) => {
-        const old = prev.find((x) => x.id === c.id);
-        const pending = old?.messages.filter((m) => m.id.startsWith("temp-")) ?? [];
-        return { ...c, messages: [...c.messages, ...pending], unread: c.id === activeRef.current ? 0 : c.unread };
-      })
-    );
-    setUnread(r.data.unread);
-  }, [setUnread]);
+  // Cursor for the poller: the newest message we already have.
+  const cursor = useRef(
+    initialConversations.flatMap((c) => c.messages.map((m) => m.createdAt)).sort().at(-1) ?? new Date().toISOString()
+  );
+  const reading = useRef<string | null>(null);
 
-  // Poll the inbox every ~4s while the tab is visible; also mark the open thread read.
+  /** Tell the server the open thread is read (fire and forget; the next poll corrects the badge). */
+  const read = useCallback((convId: string) => {
+    if (reading.current === convId) return;
+    reading.current = convId;
+    markRead(convId)
+      .catch(() => null)
+      .finally(() => (reading.current = null));
+  }, []);
+
+  /** Merge a poll: summaries + new messages, keeping optimistic (temp-) messages until confirmed. */
+  const apply = useCallback(
+    (d: InboxDelta) => {
+      cursor.current = d.cursor;
+      const open = activeRef.current;
+      if (d.people.length)
+        setPeople((prev) => {
+          const next = new Map(prev);
+          d.people.forEach((p) => next.set(p.id, p));
+          return next;
+        });
+      setConversations((prev) => {
+        const byId = new Map(prev.map((c) => [c.id, c]));
+        const out = d.summaries.map((s) => {
+          const old = byId.get(s.id);
+          const seen = new Set(old?.messages.map((m) => m.id));
+          const fresh = d.messages.filter((m) => m.conversationId === s.id && !seen.has(m.id)).map(({ conversationId: _, ...m }) => m);
+          const kept = (old?.messages ?? []).filter((m) => !(m.id.startsWith("temp-") && fresh.some((f) => f.senderId === m.senderId && f.text === m.text)));
+          const messages = fresh.length ? [...kept, ...fresh].sort((x, y) => (x.id.startsWith("temp-") ? 1 : 0) - (y.id.startsWith("temp-") ? 1 : 0) || x.createdAt.localeCompare(y.createdAt)) : kept;
+          if (!fresh.length && old && old.unread === (s.id === open ? 0 : s.unread) && old.lastMessageAt === s.lastMessageAt) return old;
+          return { ...s, messages, unread: s.id === open ? 0 : s.unread };
+        });
+        return out;
+      });
+      const openUnread = d.summaries.find((s) => s.id === open)?.unread ?? 0;
+      setUnread(Math.max(0, d.unread - openUnread));
+      if (open && openUnread > 0) read(open); // new messages arrived in the open thread
+    },
+    [read, setUnread]
+  );
+
+  const pollNow = usePoller(
+    (signal) => getJson<InboxDelta>(`/api/inbox?since=${encodeURIComponent(cursor.current)}`, signal),
+    apply,
+    { interval: POLL_MS }
+  );
+
+  // Opened from a link (?c=): mark that thread read right away.
   useEffect(() => {
-    poll();
-    const id = setInterval(() => document.visibilityState === "visible" && poll(), POLL_MS);
-    const onVis = () => document.visibilityState === "visible" && poll();
-    document.addEventListener("visibilitychange", onVis);
-    return () => {
-      clearInterval(id);
-      document.removeEventListener("visibilitychange", onVis);
-    };
-  }, [poll, activeId]);
+    const c = initialConversations.find((x) => x.id === initialActiveId);
+    if (c?.unread) {
+      setUnread(Math.max(0, unreadTotal - c.unread));
+      read(c.id);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   // Desktop: open the most recent conversation by default
   useEffect(() => {
@@ -87,7 +121,14 @@ export function MessagesView({
 
   const select = (id: string | null) => {
     setActiveId(id);
-    if (id) setConversations((cs) => cs.map((c) => (c.id === id ? { ...c, unread: 0 } : c)));
+    if (id) {
+      const had = conversations.find((c) => c.id === id)?.unread ?? 0;
+      setConversations((cs) => cs.map((c) => (c.id === id ? { ...c, unread: 0 } : c)));
+      if (had) {
+        setUnread(Math.max(0, unreadTotal - had));
+        read(id);
+      }
+    }
     window.history.replaceState(null, "", id ? `/messages?c=${id}` : "/messages");
   };
 
@@ -111,7 +152,9 @@ export function MessagesView({
       setText(body);
       return;
     }
-    patch((ms) => ms.map((m) => (m.id === temp.id ? r.message : m)));
+    // A poll may already have delivered it: never show it twice.
+    patch((ms) => (ms.some((m) => m.id === r.message.id) ? ms.filter((m) => m.id !== temp.id) : ms.map((m) => (m.id === temp.id ? r.message : m))));
+    pollNow();
   };
 
   return (

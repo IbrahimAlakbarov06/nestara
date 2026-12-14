@@ -197,6 +197,33 @@ export const studySession = pgTable(
   (t) => [index("study_session_group_starts_idx").on(t.groupId, t.startsAt), check("study_session_duration", sql`${t.durationMinutes} between 15 and 480`)]
 );
 
+/**
+ * Community city groups: one per destination city (id = lib/geo slug, or "x-<city>-<country>" for a typed-in
+ * city). Created when someone first picks that destination. "general" (Moving Abroad 101) has no row.
+ */
+export const communityGroup = pgTable("community_group", {
+  id: text("id").primaryKey(),
+  city: text("city").notNull(), // English name from lib/geo (or the user's text)
+  country: text("country").notNull(),
+  createdAt: createdAt(),
+});
+
+/** Who is in which city group: "auto" follows the destination; "manual" stays until the user leaves. */
+export const communityMembership = pgTable(
+  "community_membership",
+  {
+    groupId: text("group_id")
+      .notNull()
+      .references(() => communityGroup.id, { onDelete: "cascade" }),
+    profileId: text("profile_id")
+      .notNull()
+      .references(() => studentProfile.id, { onDelete: "cascade" }),
+    source: text("source").$type<"auto" | "manual">().notNull(),
+    joinedAt: timestamp("joined_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.groupId, t.profileId] }), index("community_membership_profile_idx").on(t.profileId)]
+);
+
 export const post = pgTable(
   "post",
   {
@@ -204,7 +231,7 @@ export const post = pgTable(
     authorId: text("author_id")
       .notNull()
       .references(() => studentProfile.id, { onDelete: "cascade" }),
-    group: text("group").notNull(), // community group id (static list in lib/data/content.ts)
+    group: text("group").notNull(), // community_group.id, or "general"
     topic: text("topic").$type<Topic>().notNull(),
     title: text("title").notNull(),
     body: text("body").notNull(),

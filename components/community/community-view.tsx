@@ -1,9 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import { createContext, useContext, useEffect, useMemo, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { Heart, MessageSquare, Send, ShieldCheck, Sparkles, Trash2, User } from "lucide-react";
+import { Heart, LogOut, MapPin, MessageSquare, Plus, Search, Send, ShieldCheck, Sparkles, Trash2, User } from "lucide-react";
 import { toast } from "sonner";
 import { PageHeader } from "@/components/shared/page-header";
 import { Avatar } from "@/components/shared/smart-image";
@@ -14,8 +14,8 @@ import { EASE } from "@/components/shared/reveal";
 import { useStudentLookup, useStudents } from "@/components/students/students-context";
 import { useRequireAuth } from "@/components/auth/auth-prompt";
 import { useServerAction } from "@/components/auth/use-action";
-import { addComment, createPost, deleteComment, deletePost, togglePostLike } from "@/lib/actions/social";
-import { COMMUNITY_CITY, COMMUNITY_GROUPS, TOPICS } from "@/lib/data/content";
+import { addComment, createPost, deleteComment, deletePost, joinCommunityGroup, leaveCommunityGroup, togglePostLike } from "@/lib/actions/social";
+import { TOPICS } from "@/lib/data/content";
 import { fmt, useI18n } from "@/lib/i18n";
 import { cityLabel } from "@/lib/geo";
 import { useViewer } from "@/lib/store";
@@ -42,6 +42,36 @@ function useAuthor() {
   };
 }
 
+/** A community group as the page sends it: "general" or a city (members already hidden below 10). */
+export interface CommunityGroupView {
+  id: string;
+  city: string | null;
+  country: string | null;
+  members: number | null;
+  mine: "auto" | "manual" | null;
+}
+
+interface GroupMeta extends CommunityGroupView {
+  name: string;
+  emoji: string;
+}
+
+const GroupsCtx = createContext<Map<string, GroupMeta>>(new Map());
+
+function useGroupMeta(groups: CommunityGroupView[]) {
+  const { t, lang } = useI18n();
+  return useMemo(
+    () =>
+      groups.map(
+        (g): GroupMeta =>
+          g.city
+            ? { ...g, name: fmt(t.community.cityGroup, { city: cityLabel(g.country, g.city, lang) }), emoji: "📍" }
+            : { ...g, name: t.community.general, emoji: "✈️" }
+      ),
+    [groups, t, lang]
+  );
+}
+
 function Author({ id, size = "size-10" }: { id: string | null; size?: string }) {
   const author = useAuthor();
   const a = id ? author(id) : null;
@@ -64,12 +94,33 @@ function useNow() {
   return now;
 }
 
-/** `members`: real listed students per group (null below the public threshold). */
-export function CommunityView({ initialPosts, members }: { initialPosts: Post[]; members: Record<string, number | null> }) {
+/** `groups`: "general" + city groups with a member or a post, the viewer's city first. `allMembers`: listed students (null below 10). */
+export function CommunityView({ initialPosts, groups: initialGroups, allMembers }: { initialPosts: Post[]; groups: CommunityGroupView[]; allMembers: number | null }) {
   const { t, lang } = useI18n();
   const students = useStudents();
+  const viewer = useViewer();
+  const call = useServerAction();
+  const requireAuth = useRequireAuth();
   const [posts, setPosts] = useState(initialPosts);
+  const [groupList, setGroupList] = useState(initialGroups);
+  const groups = useGroupMeta(groupList);
+  const byId = useMemo(() => new Map(groups.map((g) => [g.id, g])), [groups]);
   const [group, setGroup] = useState<string>("all");
+  const [q, setQ] = useState("");
+  const current = byId.get(group) ?? null;
+  const shown = groups.filter((g) => !q.trim() || g.name.toLowerCase().includes(q.trim().toLowerCase()) || g.id === group);
+
+  /** Join / leave a city group by hand (optimistic). */
+  const toggleJoin = async (g: GroupMeta) => {
+    if (!requireAuth({ kind: "post" })) return;
+    const joining = g.mine === null;
+    const patch = (mine: GroupMeta["mine"], delta: number) =>
+      setGroupList((list) => list.map((x) => (x.id === g.id ? { ...x, mine, members: x.members == null ? null : x.members + delta } : x)));
+    patch(joining ? "manual" : null, joining ? 1 : -1);
+    const ok = await call(joining ? joinCommunityGroup(g.id) : leaveCommunityGroup(g.id));
+    if (!ok) return patch(g.mine, 0);
+    toast.success(fmt(joining ? t.community.joined : t.community.left, { group: g.name }));
+  };
   const [topic, setTopic] = useState<Topic | "all">("all");
 
   const filtered = posts.filter((p) => (group === "all" || p.group === group) && (topic === "all" || p.topic === topic));
@@ -86,15 +137,19 @@ export function CommunityView({ initialPosts, members }: { initialPosts: Post[];
     setPosts((ps) => ps.flatMap((p) => (p.id === id ? (fn(p) ?? []) : [p])));
 
   return (
-    <>
+    <GroupsCtx.Provider value={byId}>
       <PageHeader eyebrow={t.community.eyebrow} title={t.community.title} subtitle={t.community.subtitle} />
 
       <section className="mx-auto grid max-w-7xl gap-6 px-5 pb-28 md:px-8 lg:grid-cols-[260px_1fr] xl:grid-cols-[260px_1fr_300px]">
         {/* Groups */}
         <aside className="min-w-0 lg:sticky lg:top-[96px] lg:self-start">
           <p className="mb-3 px-1 font-mono text-[10px] uppercase tracking-[0.18em] text-muted-2">{t.community.groups}</p>
-          <div className="no-scrollbar -mx-5 flex gap-2 overflow-x-auto px-5 lg:mx-0 lg:flex-col lg:px-0">
-            {[{ id: "all", name: t.community.allGroups, emoji: "🌍" }, ...COMMUNITY_GROUPS].map((g) => (
+          <div className="relative mb-3">
+            <Search className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-muted-2" />
+            <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder={t.community.searchGroups} aria-label={t.community.searchGroups} className="h-10 pl-10 text-[13px]" />
+          </div>
+          <div className="no-scrollbar -mx-5 flex gap-2 overflow-x-auto px-5 lg:mx-0 lg:flex-col lg:px-0" data-testid="community-groups">
+            {[{ id: "all", name: t.community.allGroups, emoji: "🌍", members: allMembers, mine: null }, ...shown].map((g) => (
               <button
                 key={g.id}
                 onClick={() => setGroup(g.id)}
@@ -109,9 +164,13 @@ export function CommunityView({ initialPosts, members }: { initialPosts: Post[];
                 <span className="relative grid size-9 place-items-center rounded-xl bg-white/[0.06] text-lg">{g.emoji}</span>
                 <span className="relative">
                   <span className="block whitespace-nowrap text-[13.5px] font-semibold">{g.name}</span>
-                  {members[g.id] != null && (
-                    <span className="block text-[11px] text-muted-2">{members[g.id]!.toLocaleString(lang)} {t.common.members}</span>
-                  )}
+                  {g.mine === "auto" ? (
+                    <span className="block text-[11px] font-semibold text-lavender">{t.community.myCity}</span>
+                  ) : g.members != null ? (
+                    <span className="block text-[11px] text-muted-2">{g.members.toLocaleString(lang)} {t.common.members}</span>
+                  ) : g.mine === "manual" ? (
+                    <span className="block text-[11px] text-muted-2">{t.community.member}</span>
+                  ) : null}
                 </span>
               </button>
             ))}
@@ -120,7 +179,21 @@ export function CommunityView({ initialPosts, members }: { initialPosts: Post[];
 
         {/* Feed */}
         <div className="min-w-0">
-          <Composer defaultGroup={group === "all" ? "general" : group} onPosted={(p) => setPosts((ps) => [p, ...ps])} />
+          {current?.city && (
+            <div className="mb-4 flex items-center justify-between gap-3 rounded-2xl border border-white/[0.07] bg-white/[0.02] px-4 py-3">
+              <p className="flex min-w-0 items-center gap-2 text-sm font-semibold">
+                <MapPin className="size-4 shrink-0 text-lavender" /> <span className="truncate">{current.name}</span>
+              </p>
+              {current.mine === "auto" ? (
+                <span className="shrink-0 rounded-full bg-lavender/15 px-3 py-1 text-[12px] font-semibold text-lavender">{t.community.myCity}</span>
+              ) : viewer?.basics ? (
+                <Button size="sm" variant={current.mine ? "ghost" : "secondary"} onClick={() => toggleJoin(current)}>
+                  {current.mine ? <LogOut /> : <Plus />} {current.mine ? t.community.leaveGroup : t.community.joinGroup}
+                </Button>
+              ) : null}
+            </div>
+          )}
+          <Composer defaultGroup={group === "all" ? (groups.find((g) => g.mine === "auto")?.id ?? "general") : group} onPosted={(p) => setPosts((ps) => [p, ...ps])} />
 
           <div className="no-scrollbar mt-6 flex gap-2 overflow-x-auto pb-1">
             {[{ id: "all" as const, label: t.community.allTopics }, ...TOPICS].map((x) => (
@@ -148,8 +221,8 @@ export function CommunityView({ initialPosts, members }: { initialPosts: Post[];
               <div className="card rounded-[26px] px-6 py-14 text-center text-muted" data-testid="community-empty">
                 {posts.length > 0 && topic !== "all"
                   ? t.explore.empty
-                  : COMMUNITY_CITY[group]
-                    ? fmt(t.community.emptyCity, { city: cityLabel(COMMUNITY_CITY[group]!.country, COMMUNITY_CITY[group]!.city, lang) })
+                  : current?.city
+                    ? fmt(t.community.emptyCity, { city: cityLabel(current.country, current.city, lang) })
                     : t.community.emptyAll}
               </div>
             )}
@@ -182,7 +255,7 @@ export function CommunityView({ initialPosts, members }: { initialPosts: Post[];
           </div>
         </aside>
       </section>
-    </>
+    </GroupsCtx.Provider>
   );
 }
 
@@ -195,6 +268,7 @@ function Composer({ defaultGroup, onPosted }: { defaultGroup: string; onPosted: 
   const [pending, setPending] = useState(false);
   const [title, setTitle] = useState("");
   const [body, setBody] = useState("");
+  const groupsById = useContext(GroupsCtx);
   const [group, setGroup] = useState(defaultGroup);
   const [topic, setTopic] = useState<Topic>("qa");
 
@@ -237,7 +311,7 @@ function Composer({ defaultGroup, onPosted }: { defaultGroup: string; onPosted: 
                 <Select value={group} onValueChange={setGroup}>
                   <SelectTrigger className="h-9 w-auto min-w-[170px] text-[13px]"><SelectValue /></SelectTrigger>
                   <SelectContent>
-                    {COMMUNITY_GROUPS.map((g) => <SelectItem key={g.id} value={g.id}>{g.emoji} {g.name}</SelectItem>)}
+                    {[...groupsById.values()].map((g) => <SelectItem key={g.id} value={g.id}>{g.emoji} {g.name}</SelectItem>)}
                   </SelectContent>
                 </Select>
                 <Select value={topic} onValueChange={(v) => setTopic(v as Topic)}>
@@ -271,7 +345,7 @@ function PostCard({ p, topicLabel, update }: { p: Post; topicLabel: string; upda
   const [showComments, setShowComments] = useState(p.comments.length > 0 && p.comments.length <= 2);
   const [text, setText] = useState("");
   const [sending, setSending] = useState(false);
-  const group = COMMUNITY_GROUPS.find((g) => g.id === p.group);
+  const group = useContext(GroupsCtx).get(p.group);
   const mine = !!viewer && p.authorId === viewer.profileId;
   const a = author(p.authorId);
 

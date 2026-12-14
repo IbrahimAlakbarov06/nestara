@@ -1,6 +1,5 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import Cropper, { type Area } from "react-easy-crop";
 import { Camera, Loader2, Trash2 } from "lucide-react";
@@ -51,7 +50,6 @@ async function cropToBlob(src: string, area: Area): Promise<Blob> {
 /** Profile photo: pick → crop square → upload. Used in onboarding and on /account. */
 export function PhotoPicker({ showTitle = true }: { showTitle?: boolean }) {
   const { t } = useI18n();
-  const router = useRouter();
   const call = useServerAction();
   const viewer = useViewer();
   const setViewerPhoto = useNestara((s) => s.setViewerPhoto);
@@ -126,7 +124,6 @@ export function PhotoPicker({ showTitle = true }: { showTitle?: boolean }) {
     setViewerPhoto(data.photo);
     URL.revokeObjectURL(preview);
     toast.success(t.photo.saved);
-    router.refresh();
   };
 
   const remove = async () => {
@@ -137,7 +134,6 @@ export function PhotoPicker({ showTitle = true }: { showTitle?: boolean }) {
     setBusy(null);
     if (!ok) return setViewerPhoto(previous);
     toast.success(t.photo.removed);
-    router.refresh();
   };
 
   return (

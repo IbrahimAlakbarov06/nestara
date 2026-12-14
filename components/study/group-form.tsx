@@ -93,8 +93,7 @@ export function GroupForm({ initial, groupId }: { initial: GroupInput; groupId?:
     setSaving(false);
     if (!res) return;
     toast.success(groupId ? t.study.toasts.saved : t.study.toasts.created);
-    router.push(`/study-buddy/${res.id}`);
-    router.refresh();
+    router.push(`/study-buddy/${res.id}`); // a dynamic page: fetched fresh
   };
 
   const placeNeeded = v.mode !== "Online";

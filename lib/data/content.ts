@@ -59,27 +59,7 @@ export const EXAMS: { id: Exam; label: string }[] = [
 ];
 
 /* ───────── Community ───────── */
-export const COMMUNITY_GROUPS = [
-  { id: "istanbul", name: "Istanbul Newcomers", emoji: "🌉" },
-  { id: "berlin", name: "Berlin Students", emoji: "🐻" },
-  { id: "warsaw", name: "Warsaw Starters", emoji: "🧜‍♀️" },
-  { id: "budapest", name: "Budapest Med & More", emoji: "🛁" },
-  { id: "milan", name: "Milan Design Crew", emoji: "🏛️" },
-  { id: "london", name: "London on a Budget", emoji: "🚇" },
-  { id: "general", name: "Moving Abroad 101", emoji: "✈️" },
-];
-
-export const COMMUNITY_GROUP_IDS = COMMUNITY_GROUPS.map((g) => g.id);
-
-/** The destination behind each city group (lib/geo names). "general" has none. */
-export const COMMUNITY_CITY: Record<string, { city: string; country: string } | undefined> = {
-  istanbul: { city: "Istanbul", country: "Türkiye" },
-  berlin: { city: "Berlin", country: "Germany" },
-  warsaw: { city: "Warsaw", country: "Poland" },
-  budapest: { city: "Budapest", country: "Hungary" },
-  milan: { city: "Milan", country: "Italy" },
-  london: { city: "London", country: "United Kingdom" },
-};
+// Community groups are real: one per destination city (lib/queries/community.ts) plus "general".
 
 export const TOPICS = [
   { id: "qa", label: "Q&A" },

@@ -38,7 +38,6 @@ async function upload(page: Page, file: { name: string; mimeType: string; buffer
 }
 
 test("photo: onboarding step, shown everywhere, replaced and removed on /account", async ({ page }, info) => {
-  test.setTimeout(120_000);
   await register(page, U.email);
   await completeBasics(page, { name: U.name });
 

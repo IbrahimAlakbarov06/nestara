@@ -57,6 +57,13 @@
       "when": 1797190684235,
       "tag": "0007_drop_demo_columns",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1797195486313,
+      "tag": "0008_community_city_groups",
+      "breakpoints": true
     }
   ]
 }

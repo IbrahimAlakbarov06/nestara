@@ -5,6 +5,11 @@ import { OUTBOX, TEST_EMAIL_DOMAIN } from "./env";
 export const PASSWORD = "Nestara-e2e-2027";
 
 /** A unique test account. The name has a random tag so Explore search finds exactly this user. */
+/** The page has hydrated (pollers keep the network busy, so never wait for "networkidle"). */
+export async function hydrated(page: Page) {
+  await page.waitForFunction(() => document.documentElement.dataset.hydrated === "1", null, { timeout: 15_000 });
+}
+
 export function newUser(label: string) {
   const tag = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
   return { email: `${label}-${tag}@${TEST_EMAIL_DOMAIN}`, name: `${label.toUpperCase()} Tester ${tag}` };
@@ -63,7 +68,7 @@ export async function completeBasics(page: Page, b: Basics) {
   await expect(page.getByRole("button", { name: "Skip for now" })).toHaveCount(0);
   await pickCombo(page, "Destination country", b.destCountry ?? "Latvia");
   await pickCombo(page, "Destination city", b.destCity ?? "Riga");
-  await pickCombo(page, "Target university", b.university ?? "Riga Technical", /Riga Technical University/);
+  await pickCombo(page, "Target university", b.university ?? "Riga Technical", b.university ? undefined : /Riga Technical University/);
   await pickArrival(page);
   await page.getByRole("button", { name: "Continue" }).click();
   await expect(page.getByText("You're on Nestara now")).toBeVisible();

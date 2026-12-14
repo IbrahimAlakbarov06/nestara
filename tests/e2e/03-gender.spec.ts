@@ -43,7 +43,7 @@ test("P: 'prefer not to say' can't pick 'Same gender only'", async ({ page }) =>
 });
 
 test("W and N: two more roommates (female + male, open to anyone)", async ({ browser }) => {
-  test.setTimeout(120_000);
+  test.setTimeout(90_000); // two users sign up and onboard
   await roommate(browser, W, "Female", "Any gender");
   await roommate(browser, N, "Male", "Any gender");
 });

@@ -155,7 +155,7 @@ export function StudyView({
 
         <div className="mt-8 flex items-center justify-between">
           <p className="flex items-center gap-2 text-sm text-muted">
-            <b className="text-foreground">{count}</b> {t.explore.results}
+            <b className="text-foreground">{count}</b> {showPartners ? t.explore.results : t.study.groupsFound}
             {pending && <Loader2 className="size-4 animate-spin text-lavender" />}
           </p>
           {active > 0 && (

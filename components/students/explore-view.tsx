@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { AnimatePresence, motion } from "motion/react";
+import { AnimatePresence, m as motion } from "motion/react";
 import { Search, SearchX, Users, X } from "lucide-react";
 import { PageHeader } from "@/components/shared/page-header";
 import { FilterCombo, ANY } from "@/components/shared/filter-select";

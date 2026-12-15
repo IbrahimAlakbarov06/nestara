@@ -1,6 +1,6 @@
 "use client";
 
-import { motion, useScroll, useTransform } from "motion/react";
+import { m as motion, useScroll, useTransform } from "motion/react";
 import { useRef } from "react";
 import { Globe2, HeartHandshake, ShieldCheck } from "lucide-react";
 import { PageHeader } from "@/components/shared/page-header";

@@ -1,7 +1,7 @@
 "use client";
 
 import { useId, useState } from "react";
-import { AnimatePresence, motion } from "motion/react";
+import { AnimatePresence, m as motion } from "motion/react";
 import { Plus } from "lucide-react";
 import { Chip } from "@/components/shared/chip";
 import { EASE } from "@/components/shared/reveal";

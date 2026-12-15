@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef } from "react";
-import { motion, useScroll, useTransform, type MotionValue } from "motion/react";
+import { m as motion, useScroll, useTransform, type MotionValue } from "motion/react";
 import { useI18n } from "@/lib/i18n";
 import { useRichMotion } from "@/lib/use-rich-motion";
 

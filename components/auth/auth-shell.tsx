@@ -1,6 +1,6 @@
 "use client";
 
-import { motion } from "motion/react";
+import { m as motion } from "motion/react";
 import { HeroMap } from "@/components/home/hero-map";
 import { EASE } from "@/components/shared/reveal";
 import { Avatar, SmartImage } from "@/components/shared/smart-image";

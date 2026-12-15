@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
-import { motion } from "motion/react";
+import { m as motion } from "motion/react";
 import { ArrowLeft, ArrowRight, CheckCircle2, Link2Off, Loader2, MailCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { EASE } from "@/components/shared/reveal";

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { motion } from "motion/react";
+import { m as motion } from "motion/react";
 import {
   ArrowLeft, BadgeCheck, BookOpen, CalendarDays, Cigarette, GraduationCap, Home, Languages, MapPin,
   Moon, Plane, Sparkles, Target, Users, Wallet, Wifi,

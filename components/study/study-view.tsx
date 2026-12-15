@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useMemo, useTransition } from "react";
-import { AnimatePresence, motion } from "motion/react";
+import { AnimatePresence, m as motion } from "motion/react";
 import { Loader2, Plus, SearchX } from "lucide-react";
 import { PageHeader } from "@/components/shared/page-header";
 import { FilterCombo, FilterSelect, ANY } from "@/components/shared/filter-select";

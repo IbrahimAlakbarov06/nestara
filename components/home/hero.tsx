@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRef } from "react";
-import { motion, useMotionValue, useScroll, useSpring, useTransform } from "motion/react";
+import { m as motion, useMotionValue, useScroll, useSpring, useTransform } from "motion/react";
 import { ArrowRight, MapPin, Sparkles, UserRound } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Avatar } from "@/components/shared/smart-image";

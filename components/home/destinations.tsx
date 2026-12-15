@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { motion } from "motion/react";
+import { m as motion } from "motion/react";
 import { ArrowLeft, ArrowRight, ArrowUpRight, Users } from "lucide-react";
 import { Reveal, EASE } from "@/components/shared/reveal";
 import { CityCover } from "@/components/shared/city-cover";

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { AnimatePresence, motion } from "motion/react";
+import { AnimatePresence, m as motion } from "motion/react";
 import { ArrowLeft, Info, MessagesSquare, Search, Send } from "lucide-react";
 import { Avatar } from "@/components/shared/smart-image";
 import { Button } from "@/components/ui/button";

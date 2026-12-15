@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useId, useState } from "react";
-import { AnimatePresence, motion } from "motion/react";
+import { AnimatePresence, m as motion } from "motion/react";
 import { ArrowLeft, ArrowRight, Check, Globe2, Loader2, Lock } from "lucide-react";
 import { toast } from "sonner";
 import { Field, TextField } from "@/components/auth/fields";

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { animate, useInView } from "motion/react";
+import { useInView } from "motion/react";
 import { ArrowRight } from "lucide-react";
 import { Reveal } from "@/components/shared/reveal";
 import { CITY_CLOUD } from "@/lib/data/content";
@@ -15,8 +15,16 @@ function CountUp({ to }: { to: number }) {
   const [v, setV] = useState(0);
   useEffect(() => {
     if (!inView) return;
-    const c = animate(0, to, { duration: 2.2, ease: [0.22, 1, 0.36, 1], onUpdate: (x) => setV(Math.round(x)) });
-    return () => c.stop();
+    // A plain rAF count-up (ease-out quint): no animation engine needed for one number.
+    let raf = 0;
+    const start = performance.now();
+    const tick = (now: number) => {
+      const p = Math.min(1, (now - start) / 2200);
+      setV(Math.round(to * (1 - Math.pow(1 - p, 5))));
+      if (p < 1) raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
   }, [inView, to]);
   return <span ref={ref}>{v}</span>;
 }

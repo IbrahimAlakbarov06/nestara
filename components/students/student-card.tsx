@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { motion } from "motion/react";
+import { m as motion } from "motion/react";
 import { BadgeCheck, CalendarDays, GraduationCap, Plane } from "lucide-react";
 import { SmartImage } from "@/components/shared/smart-image";
 import { Button } from "@/components/ui/button";

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useMemo, useState } from "react";
-import { AnimatePresence, motion } from "motion/react";
+import { AnimatePresence, m as motion } from "motion/react";
 import { BadgeCheck, CalendarDays, GraduationCap, Home, MapPin, SlidersHorizontal, SearchX, Wallet } from "lucide-react";
 import { PageHeader } from "@/components/shared/page-header";
 import { AppearCta } from "@/components/profile/appear-cta";

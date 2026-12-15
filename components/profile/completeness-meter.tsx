@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { motion } from "motion/react";
+import { m as motion } from "motion/react";
 import { ArrowRight, Check } from "lucide-react";
 import { EASE } from "@/components/shared/reveal";
 import { SECTION_ANCHOR } from "@/lib/completeness";

@@ -1,6 +1,6 @@
 "use client";
 
-import { motion, type HTMLMotionProps } from "motion/react";
+import { m as motion, type HTMLMotionProps } from "motion/react";
 
 export const EASE = [0.22, 1, 0.36, 1] as const;
 

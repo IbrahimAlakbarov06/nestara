@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef } from "react";
-import { motion, useScroll, useSpring } from "motion/react";
+import { m as motion, useScroll, useSpring } from "motion/react";
 import { Check, Compass, HeartHandshake, KeyRound } from "lucide-react";
 import { Reveal, EASE } from "@/components/shared/reveal";
 import dynamic from "next/dynamic";

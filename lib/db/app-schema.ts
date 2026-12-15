@@ -2,6 +2,8 @@ import { relations, sql } from "drizzle-orm";
 import {
   boolean,
   check,
+  date,
+  jsonb,
   index,
   integer,
   pgEnum,
@@ -377,3 +379,38 @@ export const messageRelations = relations(message, ({ one }) => ({
   conversation: one(conversation, { fields: [message.conversationId], references: [conversation.id] }),
   sender: one(studentProfile, { fields: [message.senderId], references: [studentProfile.id] }),
 }));
+
+/* ───────────────────────────── Admin ───────────────────────────── */
+
+/**
+ * Every admin mutation, written in the same transaction as the change. `details` never holds secrets
+ * (no passwords, tokens or hashes). The admin's row may later be deleted: the log keeps the id.
+ */
+export const adminAuditLog = pgTable(
+  "admin_audit_log",
+  {
+    id: id(),
+    adminId: text("admin_id").references(() => user.id, { onDelete: "set null" }),
+    action: text("action").notNull(),
+    targetType: text("target_type").notNull(),
+    targetId: text("target_id"),
+    details: jsonb("details").$type<Record<string, unknown>>().default({}).notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [index("admin_audit_log_created_idx").on(t.createdAt), index("admin_audit_log_admin_created_idx").on(t.adminId, t.createdAt)]
+);
+
+/**
+ * One row per user per day they were active (UTC). Written only when `user.last_active_at` moves
+ * (at most every 5 minutes), so it costs at most one insert per user per day. Feeds "active users per day".
+ */
+export const userActivityDay = pgTable(
+  "user_activity_day",
+  {
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    day: date("day", { mode: "string" }).notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.day] }), index("user_activity_day_day_idx").on(t.day)]
+);

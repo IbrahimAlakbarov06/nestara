@@ -1,10 +1,10 @@
 import { betterAuth, type BetterAuthOptions } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { nextCookies } from "better-auth/next-js";
+import { admin, twoFactor } from "better-auth/plugins";
 import { after } from "next/server";
-import { APIError, createAuthMiddleware } from "better-auth/api";
-import { eq, inArray } from "drizzle-orm";
-import { deleteAvatar } from "@/lib/blob";
+import { APIError, createAuthMiddleware, getSessionFromCtx } from "better-auth/api";
+import { purgeUserData } from "@/lib/purge-user";
 import { db } from "@/lib/db";
 import * as schema from "@/lib/db/schema";
 import { env } from "@/lib/env";
@@ -26,6 +26,17 @@ import {
  */
 const validateAuthInput = createAuthMiddleware(async (ctx) => {
   const body = (ctx.body ?? {}) as Record<string, unknown>;
+
+  // The admin plugin's own endpoints skip our 2FA requirement, audit log and rate limit: they are never served.
+  // Admin work goes through the Server Actions in lib/actions/admin.ts instead.
+  if (ctx.path.startsWith("/admin/")) throw new APIError("NOT_FOUND");
+
+  // Two-factor auth is for admins (the setup page lives under /admin). Nobody else can switch it on.
+  if (ctx.path === "/two-factor/enable") {
+    // (The endpoint's own session middleware hasn't run yet in a before-hook: read the session here.)
+    const session = await getSessionFromCtx(ctx);
+    if ((session?.user as { role?: string | null } | undefined)?.role !== "admin") throw new APIError("FORBIDDEN");
+  }
 
   if (ctx.path === "/sign-up/email") {
     const r = signUpServerSchema.safeParse(body);
@@ -111,24 +122,15 @@ export const auth = betterAuth({
     additionalFields: {
       // UI language ("en" | "az"), used for emails. Set at sign-up and whenever the user switches language.
       locale: { type: "string", required: false, defaultValue: "en", input: true },
+      // Last authenticated activity, written at most every 5 minutes (lib/activity.ts). Drives the admin metrics.
+      lastActiveAt: { type: "date", required: false, input: false, index: true },
     },
     deleteUser: {
       enabled: true,
-      // Profile, connections, posts, likes, comments and memberships cascade via FKs.
-      // Conversations are shared, so remove the user's threads explicitly (incl. the other side's messages).
+      // Profile, connections, posts, likes, comments and memberships cascade via FKs;
+      // shared conversations and the uploaded photo are removed here (same as an admin delete).
       beforeDelete: async (user) => {
-        const mine = db
-          .select({ id: schema.conversationParticipant.conversationId })
-          .from(schema.conversationParticipant)
-          .innerJoin(schema.studentProfile, eq(schema.studentProfile.id, schema.conversationParticipant.profileId))
-          .where(eq(schema.studentProfile.userId, user.id));
-        await db.delete(schema.conversation).where(inArray(schema.conversation.id, mine));
-        // The uploaded photo lives outside the database.
-        const [p] = await db
-          .select({ photo: schema.studentProfile.photo })
-          .from(schema.studentProfile)
-          .where(eq(schema.studentProfile.userId, user.id));
-        await deleteAvatar(p?.photo);
+        await purgeUserData(user.id);
       },
     },
   },
@@ -187,7 +189,14 @@ export const auth = betterAuth({
     ipAddress: { ipAddressHeaders: ["x-vercel-forwarded-for", "x-real-ip"] },
   },
 
-  plugins: [nextCookies()], // must stay last
+  plugins: [
+    // Role / ban fields (user.role, banned, ban_reason, ban_expires; session.impersonated_by). A banned user
+    // can't sign in. Its HTTP endpoints are blocked above.
+    admin({ defaultRole: "user", adminRoles: ["admin"], bannedUserMessage: "BANNED" }),
+    // TOTP for admins (required before any /admin page; lib/admin/guard.ts).
+    twoFactor({ issuer: "Nestara", totpOptions: { digits: 6, period: 30 } }),
+    nextCookies(), // must stay last
+  ],
 });
 
 export type Session = typeof auth.$Infer.Session;

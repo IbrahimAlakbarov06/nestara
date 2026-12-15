@@ -1,5 +1,7 @@
 import "server-only";
 import { cache } from "react";
+import { after } from "next/server";
+import { touchActivity } from "@/lib/activity";
 import { and, eq, ne, or, sql } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { connection, conversationParticipant, message, studentProfile } from "@/lib/db/schema";
@@ -113,6 +115,7 @@ export interface ViewerState {
 export const getViewerState = cache(async (): Promise<ViewerState | null> => {
   const viewer = await getViewer();
   if (!viewer) return null;
+  after(() => touchActivity(viewer.userId)); // every signed-in page view counts as activity (throttled)
   const [connections, unread] = await Promise.all([getConnectionMap(viewer.profileId), getUnreadCount(viewer.profileId)]);
   return { viewer, connections, unread };
 });

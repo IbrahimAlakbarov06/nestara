@@ -1,7 +1,8 @@
 import "server-only";
 import { OnboardingRequiredError, UnauthorizedError } from "@/lib/session";
+import { AdminRequiredError } from "@/lib/admin/guard";
 
-export type ActionError = "unauthorized" | "onboarding" | "invalid" | "forbidden" | "notFound" | "full" | "error";
+export type ActionError = "unauthorized" | "onboarding" | "invalid" | "forbidden" | "notFound" | "full" | "rateLimited" | "error";
 /**
  * Success data must never be `null`: the client (useServerAction) uses null for "failed".
  * Actions with nothing to return use `ok(true)`.
@@ -18,6 +19,8 @@ export async function run<T>(fn: () => Promise<ActionResult<T>>): Promise<Action
   } catch (e) {
     if (e instanceof UnauthorizedError) return fail("unauthorized");
     if (e instanceof OnboardingRequiredError) return fail("onboarding");
+    // Not an admin (or no 2FA yet): the admin area doesn't exist for this caller.
+    if (e instanceof AdminRequiredError) return fail("notFound");
     console.error("[action]", e instanceof Error ? e.message : e);
     return fail("error");
   }

@@ -7,7 +7,7 @@ import { AnimatePresence, motion } from "motion/react";
 import { AlertCircle, ArrowRight, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { PasswordField, StrengthMeter, TextField } from "./fields";
-import { signIn, signUp } from "@/lib/auth-client";
+import { authClient, signIn, signUp } from "@/lib/auth-client";
 import { fmt, useI18n } from "@/lib/i18n";
 import { loginSchema, nameFromEmail, registerSchema, safeNext, type AuthErrorCode } from "@/lib/validation/auth";
 import { toast } from "sonner";
@@ -172,8 +172,33 @@ export function LoginForm({ next }: { next?: string }) {
   const [values, setValues] = useState({ email: "", password: "" });
   const [errors, setErrors] = useState<Errors<keyof typeof values>>({});
   const [touched, setTouched] = useState(false);
-  const [formError, setFormError] = useState<"invalidCredentials" | "tooManyRequests" | null>(null);
+  const [formError, setFormError] = useState<"invalidCredentials" | "tooManyRequests" | "banned" | "badCode" | null>(null);
   const [pending, setPending] = useState(false);
+  // Second step for accounts with two-factor auth (admins): the password was right, now the code.
+  const [twoFactor, setTwoFactor] = useState<null | "totp" | "backup">(null);
+  const [code, setCode] = useState("");
+
+  const done = (name?: string | null) => {
+    toast.success(fmt(t.toast.welcomeBack, { name: name?.split(" ")[0] ?? "" }));
+    router.replace(safeNext(next));
+    router.refresh();
+  };
+
+  const verify = async (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    const c = code.trim();
+    if (!c) return setFormError("badCode");
+    setPending(true);
+    setFormError(null);
+    const { data, error } =
+      twoFactor === "backup" ? await authClient.twoFactor.verifyBackupCode({ code: c }) : await authClient.twoFactor.verifyTotp({ code: c });
+    if (error) {
+      setPending(false);
+      setFormError(error.status === 429 ? "tooManyRequests" : "badCode");
+      return;
+    }
+    done((data as { user?: { name?: string } } | null)?.user?.name);
+  };
 
   const validate = (v = values) => {
     const r = loginSchema.safeParse(v);
@@ -205,16 +230,60 @@ export function LoginForm({ next }: { next?: string }) {
     const { data, error } = await signIn.email({ email: r.data.email, password: r.data.password });
     if (error) {
       setPending(false);
-      // Never reveal whether the email exists.
-      setFormError(error.status === 429 ? "tooManyRequests" : "invalidCredentials");
+      // Never reveal whether the email exists. A ban is only reported after the right password.
+      setFormError(error.status === 429 ? "tooManyRequests" : error.code === "BANNED_USER" ? "banned" : "invalidCredentials");
       return;
     }
-    toast.success(fmt(t.toast.welcomeBack, { name: data?.user.name.split(" ")[0] ?? "" }));
-    router.replace(safeNext(next));
-    router.refresh();
+    if (data && "twoFactorRedirect" in data && data.twoFactorRedirect) {
+      setPending(false);
+      setTwoFactor("totp");
+      return;
+    }
+    done(data && "user" in data ? data.user.name : null);
   };
 
   const err = (k: keyof typeof values) => (errors[k] ? t.auth.errors[errors[k]!] : null);
+
+  if (twoFactor) {
+    const backup = twoFactor === "backup";
+    return (
+      <form onSubmit={verify} noValidate className="space-y-4" data-testid="two-factor-form">
+        <FormAlert>{formError ? t.auth.errors[formError] : null}</FormAlert>
+        <p className="text-sm text-muted">{backup ? t.auth.backupHint : t.auth.totpHint}</p>
+        <TextField
+          key={twoFactor}
+          label={backup ? t.auth.backupLabel : t.auth.totpLabel}
+          name="code"
+          autoComplete="one-time-code"
+          inputMode={backup ? "text" : "numeric"}
+          autoCapitalize="none"
+          autoCorrect="off"
+          spellCheck={false}
+          maxLength={backup ? 32 : 6}
+          value={code}
+          onChange={(e) => {
+            setCode(e.target.value);
+            setFormError(null);
+          }}
+          autoFocus
+        />
+        <Button type="submit" size="lg" className="w-full" disabled={pending}>
+          {pending ? <><Loader2 className="animate-spin" /> {t.auth.verifying}</> : <>{t.auth.verify} <ArrowRight /></>}
+        </Button>
+        <button
+          type="button"
+          className="w-full text-center text-[12.5px] font-medium text-lavender underline-offset-4 hover:underline"
+          onClick={() => {
+            setTwoFactor(backup ? "totp" : "backup");
+            setCode("");
+            setFormError(null);
+          }}
+        >
+          {backup ? t.auth.useTotp : t.auth.useBackup}
+        </button>
+      </form>
+    );
+  }
 
   return (
     <form onSubmit={submit} noValidate className="space-y-4">

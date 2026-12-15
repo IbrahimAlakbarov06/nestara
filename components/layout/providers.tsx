@@ -10,6 +10,7 @@ import { HydrationMark } from "./hydration-mark";
 import { LocaleSync } from "./locale-sync";
 import { SmoothScroll } from "./smooth-scroll";
 import { UnreadPoller } from "./unread-poller";
+import { HideOnAdmin } from "./hide-on-admin";
 
 export function Providers({
   initial,
@@ -28,7 +29,9 @@ export function Providers({
           <UnreadPoller />
           <HydrationMark />
           {children}
-          <ProfileBanner />
+          <HideOnAdmin>
+            <ProfileBanner />
+          </HideOnAdmin>
           <Toaster
             position="bottom-right"
             theme="dark"

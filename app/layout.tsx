@@ -4,6 +4,7 @@ import { fontVars } from "./fonts";
 import { Providers } from "@/components/layout/providers";
 import { Navbar } from "@/components/layout/navbar";
 import { Footer } from "@/components/layout/footer";
+import { HideOnAdmin } from "@/components/layout/hide-on-admin";
 import { getViewerState } from "@/lib/queries/viewer";
 
 export const metadata: Metadata = {
@@ -22,9 +23,13 @@ export default async function RootLayout({ children }: { children: React.ReactNo
     <html lang="en" className={fontVars} suppressHydrationWarning>
       <body>
         <Providers initial={initial}>
-          <Navbar />
+          <HideOnAdmin>
+            <Navbar />
+          </HideOnAdmin>
           <main className="min-h-screen overflow-x-clip">{children}</main>
-          <Footer />
+          <HideOnAdmin>
+            <Footer />
+          </HideOnAdmin>
         </Providers>
       </body>
     </html>

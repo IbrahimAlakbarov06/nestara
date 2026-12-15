@@ -1,8 +1,6 @@
 import type { Metadata, Viewport } from "next";
-import "@fontsource-variable/plus-jakarta-sans";
-import "@fontsource/jetbrains-mono/500.css";
-import "@fontsource/jetbrains-mono/700.css";
 import "./globals.css";
+import { fontVars } from "./fonts";
 import { Providers } from "@/components/layout/providers";
 import { Navbar } from "@/components/layout/navbar";
 import { Footer } from "@/components/layout/footer";
@@ -21,7 +19,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   const state = await getViewerState();
   const initial = { viewer: state?.viewer ?? null, connections: state?.connections ?? {}, unread: state?.unread ?? 0 };
   return (
-    <html lang="en" suppressHydrationWarning>
+    <html lang="en" className={fontVars} suppressHydrationWarning>
       <body>
         <Providers initial={initial}>
           <Navbar />

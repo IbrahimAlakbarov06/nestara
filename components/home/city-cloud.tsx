@@ -51,7 +51,7 @@ export function CityCloud() {
   const { t } = useI18n();
   const third = Math.ceil(CITY_CLOUD.length / 3);
   return (
-    <section className="relative overflow-hidden py-24 md:py-36">
+    <section className="cv-auto relative overflow-hidden py-24 md:py-36">
       <div aria-hidden className="pointer-events-none absolute inset-0 bg-[radial-gradient(50%_60%_at_50%_30%,rgba(139,92,246,0.16),transparent)]" />
       <Reveal className="relative mx-auto max-w-3xl px-5 text-center">
         <p className="eyebrow">✦ {t.cloud.eyebrow}</p>

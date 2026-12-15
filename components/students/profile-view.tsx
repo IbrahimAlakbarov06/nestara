@@ -149,7 +149,7 @@ export function ProfileView({ student: s, others, groups }: { student: Student; 
             )}
             {s.study && (
               <Reveal delay={0.2} className="card relative overflow-hidden rounded-[30px] p-6">
-                <div className="pointer-events-none absolute -right-10 -top-10 size-40 rounded-full bg-orchid/20 blur-3xl" />
+                <div className="pointer-events-none absolute -right-10 -top-10 size-56 rounded-full bg-[radial-gradient(closest-side,rgba(232,121,249,0.2),transparent)]" />
                 <p className="eyebrow">✦ {t.common.studyGoals}</p>
                 <div className="mt-4 flex items-end justify-between">
                   <div>

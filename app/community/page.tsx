@@ -10,9 +10,11 @@ import { GENERAL_GROUP, listCommunityGroups } from "@/lib/queries/community";
 export const metadata: Metadata = { title: "Community · Nestara" };
 
 export default async function CommunityPage() {
+  // The student list doesn't depend on the viewer: start it before awaiting the session.
+  const studentsP = listStudents();
   const viewer = await getViewer();
   const [students, { posts, authors }, cities] = await Promise.all([
-    listStudents(),
+    studentsP,
     listPosts(viewer?.profileId ?? null),
     listCommunityGroups(viewer?.profileId ?? null),
   ]);

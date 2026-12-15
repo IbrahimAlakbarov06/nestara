@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import Lenis from "lenis";
+import type Lenis from "lenis";
 import { usePathname } from "next/navigation";
 
 /**
@@ -25,23 +25,29 @@ export function SmoothScroll() {
   const pathname = usePathname();
 
   useEffect(() => {
-    // Phones and tablets scroll natively (and smoothly) on their own: no rAF loop there.
+    // Phones and tablets scroll natively (and smoothly) on their own: no rAF loop there, and Lenis isn't even downloaded.
     if (window.matchMedia("(prefers-reduced-motion: reduce), (pointer: coarse)").matches) return;
-    const lenis = new Lenis({
-      duration: 1.15,
-      easing: (t) => Math.min(1, 1.001 - Math.pow(2, -10 * t)),
-      prevent: allowNativeScroll,
-    });
-    lenisRef.current = lenis;
+    let cancelled = false;
     let raf = 0;
-    const loop = (time: number) => {
-      lenis.raf(time);
+    void import("lenis").then(({ default: Lenis }) => {
+      if (cancelled) return;
+      const lenis = new Lenis({
+        duration: 1.15,
+        easing: (t) => Math.min(1, 1.001 - Math.pow(2, -10 * t)),
+        prevent: allowNativeScroll,
+      });
+      lenisRef.current = lenis;
+      const loop = (time: number) => {
+        lenis.raf(time);
+        raf = requestAnimationFrame(loop);
+      };
       raf = requestAnimationFrame(loop);
-    };
-    raf = requestAnimationFrame(loop);
+    });
     return () => {
+      cancelled = true;
       cancelAnimationFrame(raf);
-      lenis.destroy();
+      lenisRef.current?.destroy();
+      lenisRef.current = null;
     };
   }, []);
 

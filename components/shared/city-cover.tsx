@@ -22,6 +22,7 @@ export function CityCover({
   priority,
   attribution,
   showLabel = true,
+  sizes,
 }: {
   country?: string | null;
   city?: string | null;
@@ -34,13 +35,27 @@ export function CityCover({
   attribution?: boolean;
   /** Off where the page already prints the city name over the cover. */
   showLabel?: boolean;
+  /** Rendered width, as for <img sizes>. */
+  sizes?: string;
 }) {
   const { t } = useI18n();
   const cover = coverPhoto(country, city);
   const name = label ?? city ?? country ?? "";
   return (
     <div className={cn("@container relative", className)} data-cover={cover ? `${cover.scope}:${cover.photo.src}` : "gradient"}>
-      <SmartImage src={cover ? photoUrl(cover.photo, w, h) : null} alt={name} w={w} h={h} label={showLabel ? name : undefined} priority={priority} className="size-full" />
+      <SmartImage
+        src={cover ? photoUrl(cover.photo, w, h) : null}
+        srcFor={cover ? (x) => photoUrl(cover.photo, x, h ? Math.round((h * x) / w) : undefined) : undefined}
+        // Wikimedia only serves fixed thumbnail steps: phones get at most the 500px one (never above 800).
+        widths={cover?.photo.source === "wikimedia" ? { mobile: [330, 500], desktop: [960, 1280, 1920] } : undefined}
+        sizes={sizes}
+        alt={name}
+        w={w}
+        h={h}
+        label={showLabel ? name : undefined}
+        priority={priority}
+        className="size-full"
+      />
       {attribution && <CoverCredit country={country} city={city} className="absolute bottom-2 right-3 z-10" />}
     </div>
   );

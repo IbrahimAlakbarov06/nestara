@@ -82,7 +82,7 @@ function AuthPrompt({ reason, onClose }: { reason: AuthReason | null; onClose: (
   return (
     <Dialog open={!!reason} onOpenChange={(o) => !o && onClose()}>
       <DialogContent>
-        <div className="pointer-events-none absolute -right-16 -top-16 size-48 rounded-full bg-orchid/20 blur-3xl" />
+        <div className="pointer-events-none absolute -right-16 -top-16 size-64 rounded-full bg-[radial-gradient(closest-side,rgba(232,121,249,0.2),transparent)]" />
         <Logo withWord={false} />
         <DialogTitle className="mt-5">{title}</DialogTitle>
         <DialogDescription>{t.prompt.desc}</DialogDescription>

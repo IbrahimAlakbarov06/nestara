@@ -4,10 +4,13 @@ import { useRef } from "react";
 import { motion, useScroll, useSpring } from "motion/react";
 import { Check, Compass, HeartHandshake, KeyRound } from "lucide-react";
 import { Reveal, EASE } from "@/components/shared/reveal";
-import { ArrivalsBoard } from "./arrivals-board";
+import dynamic from "next/dynamic";
 import type { RouteRow } from "@/lib/queries/landing";
 import { useI18n } from "@/lib/i18n";
 import { tight } from "@/components/shared/tight";
+
+// Below the fold: its own chunk, so it doesn't weigh on the first load (still server-rendered).
+const ArrivalsBoard = dynamic(() => import("./arrivals-board").then((m) => m.ArrivalsBoard));
 
 const ICONS = [Compass, HeartHandshake, KeyRound];
 const META = [

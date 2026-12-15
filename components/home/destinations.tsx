@@ -81,7 +81,7 @@ export function Destinations({ items }: { items: DestinationCard[] }) {
           >
             <Link href="/explore" onClick={() => setPreset(d.city)} className="absolute inset-0 z-20" aria-label={`${t.destinations.discover}: ${name}`} />
             <div className="@container absolute inset-0 transition-transform duration-[1.4s] ease-[cubic-bezier(.22,1,.36,1)] group-hover:scale-110">
-              <CityCover country={d.country} city={d.city} label={name} w={700} className="size-full" />
+              <CityCover country={d.country} city={d.city} label={name} w={700} sizes="340px" className="size-full" />
             </div>
             <div className="absolute inset-0 bg-gradient-to-t from-[#05071a] via-[#05071a]/30 to-transparent" />
             <div className="absolute left-4 top-4 z-10 flex items-center gap-2">

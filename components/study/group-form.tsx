@@ -101,7 +101,7 @@ export function GroupForm({ initial, groupId }: { initial: GroupInput; groupId?:
   return (
     <section className="relative overflow-hidden">
       <div aria-hidden className="pointer-events-none absolute inset-0">
-        <div className="absolute -top-40 left-1/2 h-[520px] w-[900px] -translate-x-1/2 rounded-full bg-[radial-gradient(closest-side,rgba(139,92,246,0.25),transparent)] blur-2xl" />
+        <div className="absolute -top-40 left-1/2 h-[520px] w-[900px] -translate-x-1/2 rounded-full bg-[radial-gradient(closest-side,rgba(139,92,246,0.24),transparent)]" />
         <div className="bg-grid mask-fade-b absolute inset-0 opacity-50" />
       </div>
       <div className="relative mx-auto max-w-2xl px-5 pb-24 pt-32 md:pt-40">

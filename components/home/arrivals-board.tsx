@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useInView } from "motion/react";
 import { cn } from "@/lib/utils";
+import { useRichMotion } from "@/lib/use-rich-motion";
 import type { RouteRow } from "@/lib/queries/landing";
 
 const CHARS = "ABCDEFGHIJKLMNOPRSTUVWXYZ→·0123456789";
@@ -11,7 +12,11 @@ const CHARS = "ABCDEFGHIJKLMNOPRSTUVWXYZ→·0123456789";
 function Flap({ char, delay, run }: { char: string; delay: number; run: number }) {
   const [shown, setShown] = useState(char);
   useEffect(() => {
-    if (!run) return;
+    // No shuffle (phones, reduced motion, not started yet): just show the character.
+    if (!run) {
+      setShown(char);
+      return;
+    }
     let ticks = 0;
     const total = 6 + Math.floor(Math.random() * 6);
     let id: ReturnType<typeof setInterval>;
@@ -97,6 +102,8 @@ export function ArrivalsBoard({ title, right, cols, routes }: { title: string; r
   const SETS = useMemo(() => boards(routes), [routes]);
   const ref = useRef<HTMLDivElement>(null);
   const inView = useInView(ref, { margin: "-100px" });
+  // The split-flap shuffle is ~150 timers re-rendering every 55 ms: desktop only. Phones see the settled board.
+  const rich = useRichMotion();
   const [set, setSet] = useState(0);
   const [run, setRun] = useState(0);
 
@@ -115,7 +122,7 @@ export function ArrivalsBoard({ title, right, cols, routes }: { title: string; r
 
   return (
     <div ref={ref} className="card relative overflow-hidden rounded-3xl p-4 md:p-6">
-      <div className="pointer-events-none absolute -top-24 left-1/2 h-48 w-2/3 -translate-x-1/2 rounded-full bg-violet/20 blur-3xl" />
+      <div className="pointer-events-none absolute -top-24 left-1/2 h-48 w-2/3 -translate-x-1/2 rounded-full bg-[radial-gradient(closest-side,rgba(139,92,246,0.22),transparent)]" />
       <div className="relative flex items-center justify-between border-b border-white/[0.07] pb-4 font-mono text-[11px] uppercase tracking-[0.2em]">
         <span className="flex items-center gap-2 text-lavender">
           <span className="size-1.5 animate-pulse rounded-full bg-orchid" /> {title}
@@ -136,10 +143,10 @@ export function ArrivalsBoard({ title, right, cols, routes }: { title: string; r
               <tr key={i} className="border-t border-white/[0.04]">
                 <td className="py-2.5 pr-4 font-bold text-foreground/90">{r.time}</td>
                 <td className="py-2.5 pr-4">
-                  <FlapText text={r.route} len={15} run={run} baseDelay={i * 120} />
+                  <FlapText text={r.route} len={15} run={rich ? run : 0} baseDelay={i * 120} />
                 </td>
                 <td className="py-2.5 pr-4">
-                  <FlapText text={r.n} len={2} run={run} baseDelay={i * 120 + 400} />
+                  <FlapText text={r.n} len={2} run={rich ? run : 0} baseDelay={i * 120 + 400} />
                 </td>
                 <td className={cn("py-2.5 text-right font-bold tracking-wider", STATUS_STYLE[r.status])}>{r.status}</td>
               </tr>

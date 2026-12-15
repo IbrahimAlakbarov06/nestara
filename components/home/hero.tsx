@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Avatar } from "@/components/shared/smart-image";
 import { EASE } from "@/components/shared/reveal";
 import { HeroMap } from "./hero-map";
+import { useRichMotion } from "@/lib/use-rich-motion";
 import { fmt, useI18n } from "@/lib/i18n";
 import { ProfileTeaser } from "@/components/shared/profile-teaser";
 import type { LandingData } from "@/lib/queries/landing";
@@ -17,19 +18,15 @@ import { HERO_TICKER } from "@/lib/data/content";
 import { cityLabel, countryLabel } from "@/lib/geo";
 import { tight } from "@/components/shared/tight";
 
+/** Word-by-word rise (CSS, so it plays from the first paint, before hydration). */
 function SplitWords({ text, delay = 0, className }: { text: string; delay?: number; className?: string }) {
   return (
     <span className={className}>
       {text.split(" ").map((w, i) => (
         <span key={i} className="inline-block overflow-hidden pb-[0.08em] align-bottom">
-          <motion.span
-            className="inline-block"
-            initial={{ y: "110%", rotate: 4 }}
-            animate={{ y: "0%", rotate: 0 }}
-            transition={{ duration: 1.1, delay: delay + i * 0.08, ease: EASE }}
-          >
+          <span className="enter-word" style={{ animationDelay: `${delay + i * 0.06}s` }}>
             {tight(w)}&nbsp;
-          </motion.span>
+          </span>
         </span>
       ))}
     </span>
@@ -47,6 +44,8 @@ const shortFirst = (name: string) => name.trim().split(/\s+/)[0] ?? "";
 
 export function Hero({ data, match }: { data: LandingData; match: { me: Student; student: Student; score: number } | null }) {
   const { t, lang } = useI18n();
+  // Phones get the static hero: no scroll/pointer parallax, no scroll-linked fade.
+  const rich = useRichMotion();
   const ref = useRef<HTMLElement>(null);
   const mx = useMotionValue(0);
   const my = useMotionValue(0);
@@ -68,6 +67,7 @@ export function Hero({ data, match }: { data: LandingData; match: { me: Student;
     <section
       ref={ref}
       onMouseMove={(e) => {
+        if (!rich) return;
         const r = e.currentTarget.getBoundingClientRect();
         mx.set((e.clientX - r.left) / r.width - 0.5);
         my.set((e.clientY - r.top) / r.height - 0.5);
@@ -77,29 +77,23 @@ export function Hero({ data, match }: { data: LandingData; match: { me: Student;
       {/* ── Cinematic backdrop ── */}
       <div aria-hidden className="absolute inset-0 -z-10">
         <div className="absolute inset-0 bg-[radial-gradient(120%_80%_at_70%_20%,#141a4a_0%,#070a22_45%,#05071a_75%)]" />
-        <motion.div style={{ y: mapY }} className="absolute inset-y-0 right-0 w-full md:w-[74%]">
+        <motion.div style={rich ? { y: mapY } : undefined} className="absolute inset-y-0 right-0 w-full md:w-[74%]">
           <HeroMap className="h-full w-full opacity-35 md:opacity-100 [mask-image:radial-gradient(80%_75%_at_62%_48%,#000_50%,transparent_100%)]" />
         </motion.div>
-        {/* halo ring */}
-        <motion.div
-          initial={{ opacity: 0, scale: 0.85 }}
-          animate={{ opacity: 1, scale: 1 }}
-          transition={{ duration: 2.4, ease: EASE }}
-          className="absolute left-[-18%] top-[6%] h-[70vh] w-[70vw] rounded-[50%] border-[40px] border-violet/10 blur-2xl"
-        />
-        <div className="absolute -left-40 top-1/3 size-[520px] rounded-full bg-indigo/25 blur-[140px]" />
-        <div className="absolute right-[10%] top-[10%] size-[420px] rounded-full bg-orchid/15 blur-[140px]" />
+        {/* halo ring (desktop only: a blurred full-width layer is a costly repaint on phones) */}
+        <div className="enter-fade absolute left-[-18%] top-[6%] hidden h-[70vh] w-[70vw] rounded-[50%] border-[40px] border-violet/10 blur-2xl md:block" />
+        {/* soft glows: radial gradients look the same as a 140px blur and cost nothing to paint */}
+        <div className="absolute -left-40 top-1/3 size-[520px] rounded-full bg-[radial-gradient(closest-side,rgba(99,102,241,0.22),transparent)]" />
+        <div className="absolute right-[10%] top-[10%] size-[420px] rounded-full bg-[radial-gradient(closest-side,rgba(232,121,249,0.13),transparent)]" />
         <div className="absolute inset-x-0 bottom-0 h-48 bg-gradient-to-t from-background to-transparent" />
       </div>
 
-      <motion.div style={{ opacity: fade }} className="mx-auto grid w-full max-w-7xl flex-1 items-center gap-12 px-5 pb-10 pt-32 md:px-8 lg:grid-cols-[1.15fr_0.85fr] lg:pt-28">
+      <motion.div style={rich ? { opacity: fade } : undefined} className="mx-auto grid w-full max-w-7xl flex-1 items-center gap-12 px-5 pb-10 pt-32 md:px-8 lg:grid-cols-[1.15fr_0.85fr] lg:pt-28">
         {/* ── Copy ── */}
         <div>
-          <motion.div
-            initial={{ opacity: 0, y: 14 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.8, delay: 0.2, ease: EASE }}
-            className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.04] py-1.5 pl-1.5 pr-4 text-xs text-muted backdrop-blur"
+          <div
+            style={{ animationDelay: "0.1s" }}
+            className="enter-fade inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.04] py-1.5 pl-1.5 pr-4 text-xs text-muted"
           >
             {data.faces.length > 0 && (
               <span className="flex -space-x-2">
@@ -109,28 +103,18 @@ export function Hero({ data, match }: { data: LandingData; match: { me: Student;
               </span>
             )}
             {data.total ? fmt(t.hero.badgeCount, { n: data.total.toLocaleString(lang) }) : t.hero.badge}
-          </motion.div>
+          </div>
 
           <h1 key={lang} className="display mt-7 text-[clamp(3rem,8.4vw,7.4rem)]">
-            <SplitWords text={t.hero.title1} delay={0.3} className="block" />
-            <SplitWords text={t.hero.title2} delay={0.55} className="text-gradient block" />
+            <SplitWords text={t.hero.title1} delay={0.1} className="block" />
+            <SplitWords text={t.hero.title2} delay={0.3} className="text-gradient block" />
           </h1>
 
-          <motion.p
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 1, delay: 0.95, ease: EASE }}
-            className="mt-7 max-w-xl text-[17px] leading-relaxed text-muted md:text-lg"
-          >
+          <p style={{ animationDelay: "0.35s" }} className="enter-rise mt-7 max-w-xl text-[17px] leading-relaxed text-muted md:text-lg">
             {t.hero.subtitle}
-          </motion.p>
+          </p>
 
-          <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.9, delay: 1.1, ease: EASE }}
-            className="mt-9 flex flex-wrap items-center gap-3"
-          >
+          <div style={{ animationDelay: "0.5s" }} className="enter-fade mt-9 flex flex-wrap items-center gap-3">
             <Button asChild size="lg" className="group">
               <Link href="/roommates">
                 {t.hero.ctaPrimary}
@@ -140,15 +124,10 @@ export function Hero({ data, match }: { data: LandingData; match: { me: Student;
             <Button asChild size="lg" variant="glow">
               <Link href="/community">{t.hero.ctaSecondary}</Link>
             </Button>
-          </motion.div>
-          <motion.p
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            transition={{ delay: 1.4, duration: 1 }}
-            className="mt-6 flex items-center gap-2 font-mono text-[11px] uppercase tracking-[0.18em] text-muted-2"
-          >
+          </div>
+          <p style={{ animationDelay: "0.7s" }} className="enter-fade mt-6 flex items-center gap-2 font-mono text-[11px] uppercase tracking-[0.18em] text-muted-2">
             <Sparkles className="size-3.5 text-lavender" /> {t.hero.trust}
-          </motion.p>
+          </p>
         </div>
 
         {/* ── Floating glass cards ── */}

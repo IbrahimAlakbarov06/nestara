@@ -1,7 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import Cropper, { type Area } from "react-easy-crop";
+import dynamic from "next/dynamic";
+import type { Area, CropperProps } from "react-easy-crop";
 import { Camera, Loader2, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -12,6 +13,14 @@ import { useServerAction } from "@/components/auth/use-action";
 import { removePhoto, uploadPhoto } from "@/lib/actions/photo";
 import { useI18n } from "@/lib/i18n";
 import { useNestara, useViewer } from "@/lib/store";
+
+// The cropper is only needed once a file is picked: its own chunk, loaded on demand (client only).
+// (A class with defaultProps: `dynamic` loses those, so the props it fills in are typed optional.)
+type LazyCropperProps = Pick<CropperProps, "image" | "crop" | "zoom" | "aspect" | "onCropChange"> & Partial<CropperProps>;
+const Cropper = dynamic<LazyCropperProps>(() => import("react-easy-crop").then((m) => m.default as unknown as React.ComponentType<LazyCropperProps>), {
+  ssr: false,
+  loading: () => <Loader2 className="absolute inset-0 m-auto size-6 animate-spin text-muted" />,
+});
 
 const OUT = 512; // the server re-encodes to 512×512 WebP as well
 const MAX_BYTES = 900_000;

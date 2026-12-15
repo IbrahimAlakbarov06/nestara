@@ -14,7 +14,7 @@ import { tight } from "@/components/shared/tight";
 export function FinalCta({ faces }: { faces: Pick<Student, "id" | "name" | "photo">[] }) {
   const { t } = useI18n();
   return (
-    <section className="relative px-3 pb-24 md:px-6 md:pb-32">
+    <section className="cv-auto relative px-3 pb-24 md:px-6 md:pb-32">
       <motion.div
         initial={{ opacity: 0, y: 60, scale: 0.96 }}
         whileInView={{ opacity: 1, y: 0, scale: 1 }}
@@ -23,7 +23,9 @@ export function FinalCta({ faces }: { faces: Pick<Student, "id" | "name" | "phot
         className="grain relative mx-auto max-w-7xl overflow-hidden rounded-[36px] border border-white/10 bg-[#0a0d2c] px-6 py-24 text-center md:py-32"
       >
         <div aria-hidden className="absolute inset-0">
-          <div className="absolute left-1/2 top-full size-[900px] -translate-x-1/2 -translate-y-1/3 rounded-full bg-[conic-gradient(from_180deg,#6366f1,#a78bfa,#e879f9,#8b5cf6,#6366f1)] opacity-50 blur-[120px] animate-spin-slow [animation-duration:20s]" />
+          {/* Desktop: a slowly spinning blurred conic glow. Touch devices: the same colours as a static gradient (no 120px blur to repaint). */}
+          <div className="rich-only absolute left-1/2 top-full size-[900px] -translate-x-1/2 -translate-y-1/3 rounded-full bg-[conic-gradient(from_180deg,#6366f1,#a78bfa,#e879f9,#8b5cf6,#6366f1)] opacity-50 blur-[120px] animate-spin-slow [animation-duration:20s]" />
+          <div className="touch-only absolute inset-x-0 bottom-0 h-3/4 bg-[radial-gradient(60%_70%_at_50%_100%,rgba(167,139,250,0.45),rgba(232,121,249,0.18)_45%,transparent_75%)]" />
           <div className="bg-grid absolute inset-0 opacity-40 [mask-image:radial-gradient(60%_60%_at_50%_40%,#000,transparent)]" />
         </div>
 

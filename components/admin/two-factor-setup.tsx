@@ -1,7 +1,8 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useMemo, useState } from "react";
+import { renderSVG } from "uqr";
 import { Check, Copy, KeyRound } from "lucide-react";
 import { toast } from "sonner";
 import { recordTwoFactorEnabled } from "@/lib/actions/admin";
@@ -15,7 +16,7 @@ const group = (s: string) => s.replace(/(.{4})/g, "$1 ").trim();
 
 /**
  * Required before any other admin page: password → authenticator key → first code → backup codes.
- * The key is shown as text and as an otpauth:// link (opens the authenticator app on a phone).
+ * The key is shown as a QR code (Google Authenticator etc.), as text and as an otpauth:// link (phones).
  */
 export function TwoFactorSetup() {
   const { a } = useAdminT();
@@ -28,6 +29,8 @@ export function TwoFactorSetup() {
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Rendered locally from the otpauth:// URI: the secret never goes to a third-party QR service.
+  const qr = useMemo(() => (uri ? renderSVG(uri, { ecc: "M", border: 2 }) : ""), [uri]);
   const [copied, setCopied] = useState(false);
   const [saved, setSaved] = useState(false);
 
@@ -99,6 +102,15 @@ export function TwoFactorSetup() {
         {step === "verify" && (
           <form onSubmit={verify} className="mt-5 space-y-4">
             <p className="text-[13px] text-muted">{t.scan}</p>
+            {qr && (
+              <div
+                data-testid="totp-qr"
+                role="img"
+                aria-label="QR code"
+                className="mx-auto w-[200px] rounded-[6px] bg-white p-2 [&>svg]:block [&>svg]:h-auto [&>svg]:w-full"
+                dangerouslySetInnerHTML={{ __html: qr }}
+              />
+            )}
             <div className="rounded-[6px] border border-white/10 bg-[#070a22] p-3">
               <p className="text-[11px] uppercase tracking-wider text-muted-2">{t.key}</p>
               <div className="mt-1.5 flex items-center justify-between gap-3">

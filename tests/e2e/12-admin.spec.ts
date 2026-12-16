@@ -77,6 +77,7 @@ test("an admin must set up 2FA, then sees the KPIs", async ({ page }) => {
   await page.getByLabel("Your password").fill(PASSWORD);
   await page.getByRole("button", { name: "Continue" }).click();
   secret = (await page.getByTestId("totp-secret").getAttribute("data-secret")) ?? "";
+  await expect(page.getByTestId("totp-qr").locator("svg")).toBeVisible();
   expect(secret).toMatch(/^[A-Z2-7]{16,}$/);
   await page.getByLabel("6-digit code from the app").fill(totp(secret));
   await page.getByRole("button", { name: "Verify and finish" }).click();

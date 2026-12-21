@@ -49,7 +49,7 @@ export function UsersView({ filters, result, cities }: { filters: UserFilters; r
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [q]);
 
-  const filtered = !!(filters.q || filters.role || filters.banned || filters.onboarded || filters.photo || filters.city);
+  const filtered = !!(filters.q || filters.role || filters.kind || filters.banned || filters.onboarded || filters.photo || filters.city);
   const place = (r: UserRow) => (r.city ? cityLabel(r.country, r.city, lang) : "—");
 
   return (
@@ -61,12 +61,17 @@ export function UsersView({ filters, result, cities }: { filters: UserFilters; r
         </p>
       </div>
 
-      <div className={cn(panel, "grid grid-cols-2 gap-2 p-3 sm:grid-cols-3 lg:grid-cols-[minmax(220px,1.6fr)_repeat(6,minmax(0,1fr))_auto]")}>
+      <div className={cn(panel, "grid grid-cols-2 gap-2 p-3 sm:grid-cols-3 lg:grid-cols-[minmax(220px,1.6fr)_repeat(7,minmax(0,1fr))_auto]")}>
         <label className="relative col-span-2 sm:col-span-3 lg:col-span-1">
           <span className="sr-only">{u.search}</span>
           <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-2" />
           <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={u.search} className={cn(field, "pl-9")} />
         </label>
+        <Select label={u.kindLabel} value={filters.kind ?? ""} onChange={(e) => set({ kind: e.target.value || undefined })}>
+          <option value="">{u.allKinds}</option>
+          <option value="real">{u.realOnly}</option>
+          <option value="mock">{u.mockOnly}</option>
+        </Select>
         <Select label={u.cols.role} value={filters.role ?? ""} onChange={(e) => set({ role: e.target.value || undefined })}>
           <option value="">{u.allRoles}</option>
           <option value="admin">{u.admins}</option>

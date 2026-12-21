@@ -4,7 +4,7 @@ import { nextCookies } from "better-auth/next-js";
 import { admin, twoFactor } from "better-auth/plugins";
 import { after } from "next/server";
 import { APIError, createAuthMiddleware, getSessionFromCtx } from "better-auth/api";
-import { purgeUserData } from "@/lib/purge-user";
+import { purgeUserData, removeMockUserByEmail } from "@/lib/purge-user";
 import { db } from "@/lib/db";
 import * as schema from "@/lib/db/schema";
 import { env } from "@/lib/env";
@@ -41,6 +41,8 @@ const validateAuthInput = createAuthMiddleware(async (ctx) => {
   if (ctx.path === "/sign-up/email") {
     const r = signUpServerSchema.safeParse(body);
     if (!r.success) throw new APIError("BAD_REQUEST", { message: r.error.issues[0]!.message, code: "VALIDATION_ERROR" });
+    // A seeded mock account holding this address makes way for the real person (normal cleanup, then sign-up continues).
+    await removeMockUserByEmail(r.data.email);
     // Only accept the fields we expect; the name is always derived from the email.
     return {
       context: {
@@ -124,6 +126,8 @@ export const auth = betterAuth({
       locale: { type: "string", required: false, defaultValue: "en", input: true },
       // Last authenticated activity, written at most every 5 minutes (lib/activity.ts). Drives the admin metrics.
       lastActiveAt: { type: "date", required: false, input: false, index: true },
+      // Seeded demo accounts (scripts/seed-mock-users.ts): never emailed, replaced by a real sign-up with the same email.
+      isMock: { type: "boolean", required: true, defaultValue: false, input: false },
     },
     deleteUser: {
       enabled: true,

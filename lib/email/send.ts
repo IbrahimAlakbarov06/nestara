@@ -4,6 +4,7 @@ import path from "node:path";
 import nodemailer, { type Transporter } from "nodemailer";
 import { Resend } from "resend";
 import { env } from "@/lib/env";
+import { findUserByEmail, isMockUser } from "@/lib/mock-user";
 
 export interface Email {
   to: string;
@@ -50,7 +51,7 @@ const codeOf = (e: unknown) => {
 };
 
 /**
- * Send an email and wait for the provider's answer.
+ * Send an email and wait for the provider's answer. Mock users (user.is_mock) are skipped silently.
  *  - e2e: written to E2E_OUTBOX/<to>.json
  *  - RESEND_API_KEY set: Resend
  *  - otherwise SMTP (SMTP_USER + SMTP_PASSWORD; Gmail on 465 by default)
@@ -58,6 +59,11 @@ const codeOf = (e: unknown) => {
  * Throws EmailError (no addresses in the message) when the provider rejects it.
  */
 export async function sendEmail(email: Email): Promise<void> {
+  // Seeded mock accounts never receive mail (and the log never carries the address).
+  if (isMockUser(await findUserByEmail(email.to))) {
+    console.info("[email] skipped mock user");
+    return;
+  }
   if (outbox) {
     await mkdir(outbox, { recursive: true });
     await writeFile(path.join(outbox, `${email.to.toLowerCase()}.json`), JSON.stringify({ ...email, sentAt: new Date().toISOString() }));

@@ -12,6 +12,7 @@ function parse(raw: Raw): UserFilters {
   return {
     q: one(raw.q)?.slice(0, 120),
     role: pick(one(raw.role), ["admin", "user"] as const),
+    kind: pick(one(raw.kind), ["real", "mock"] as const),
     banned: pick(one(raw.banned), yn),
     onboarded: pick(one(raw.onboarded), yn),
     photo: pick(one(raw.photo), yn),

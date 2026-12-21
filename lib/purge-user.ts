@@ -1,7 +1,8 @@
 import { eq, inArray } from "drizzle-orm";
 import { deleteAvatar } from "@/lib/blob";
 import { db, type DB } from "@/lib/db";
-import { conversation, conversationParticipant, studentProfile } from "@/lib/db/schema";
+import { findUserByEmail, isMockUser } from "@/lib/mock-user";
+import { conversation, conversationParticipant, studentProfile, user } from "@/lib/db/schema";
 
 type Tx = DB | Parameters<Parameters<DB["transaction"]>[0]>[0];
 
@@ -31,4 +32,20 @@ export async function purgeUserData(userId: string): Promise<void> {
   const photo = await getUserPhoto(userId);
   await deleteUserConversations(db, userId);
   await deleteAvatar(photo);
+}
+
+/** Delete an account and everything it owns: conversations + the user row (the rest cascades) in one transaction, then the Blob avatar. */
+export async function removeUserCompletely(userId: string): Promise<void> {
+  const photo = await getUserPhoto(userId);
+  await db.transaction(async (tx) => {
+    await deleteUserConversations(tx, userId);
+    await tx.delete(user).where(eq(user.id, userId));
+  });
+  await deleteAvatar(photo);
+}
+
+/** A real sign-up with a mock account's email replaces the mock account. Never touches a real user. */
+export async function removeMockUserByEmail(email: string): Promise<void> {
+  const u = await findUserByEmail(email);
+  if (u && isMockUser(u)) await removeUserCompletely(u.id);
 }

@@ -1,6 +1,7 @@
 import { existsSync } from "node:fs";
+import { Pool } from "@neondatabase/serverless";
 import { expect, test } from "@playwright/test";
-import { OUTBOX } from "./env";
+import { OUTBOX, testDatabaseUrl } from "./env";
 import { PASSWORD, linkIn, login, newUser, register, waitForEmail } from "./helpers";
 
 /**
@@ -104,6 +105,32 @@ test("the email is sent in the user's UI language (AZ)", async ({ page }) => {
   expect(mail.subject).toBe("Nestara şifrəni yenilə");
   expect(mail.html).toContain('lang="az"');
   expect(mail.text).toContain("Yeni şifrə seç");
+});
+
+test("mock users are never emailed, and a real sign-up with their address replaces them", async ({ page }) => {
+  const mock = newUser("mock").email;
+  const real = newUser("real");
+  const pool = new Pool({ connectionString: testDatabaseUrl() });
+  try {
+    await pool.query(`insert into "user" (id, name, email, is_mock) values ($1, 'Mock Tester', $2, true)`, [`mock-${Date.now()}`, mock]);
+    const ask = (email: string) =>
+      page.request.post("/api/auth/request-password-reset", { data: { email, redirectTo: "/reset-password" }, headers: { origin: "http://localhost:3100" } });
+
+    // A real account is emailed (control: proves the hook ran), the mock account gets nothing.
+    const control = await register(page, real.email).then(() => ask(real.email));
+    expect(control.ok()).toBe(true);
+    expect((await ask(mock)).ok()).toBe(true);
+    await waitForEmail(real.email);
+    expect(existsSync(`${OUTBOX}/${mock}.json`)).toBe(false);
+
+    // The real person signs up with the mock's address: the mock row goes, the new account is a normal one.
+    const other = await (await page.context().browser()!.newContext()).newPage();
+    await register(other, mock);
+    const { rows } = await pool.query(`select is_mock from "user" where lower(email) = $1`, [mock]);
+    expect(rows).toEqual([{ is_mock: false }]);
+  } finally {
+    await pool.end();
+  }
 });
 
 test.describe("375px", () => {

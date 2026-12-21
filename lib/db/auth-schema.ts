@@ -31,6 +31,7 @@ export const user = pgTable(
     twoFactorEnabled: boolean("two_factor_enabled").default(false),
     locale: text("locale").default("en"),
     lastActiveAt: timestamp("last_active_at"),
+    isMock: boolean("is_mock").default(false).notNull(),
   },
   (table) => [index("user_lastActiveAt_idx").on(table.lastActiveAt)],
 );

@@ -1,9 +1,10 @@
 import "server-only";
 import { unstable_cache } from "next/cache";
-import { and, asc, count, desc, eq, gt, ilike, isNotNull, isNull, ne, or, sql, type SQL } from "drizzle-orm";
+import { and, asc, count, desc, eq, gt, ilike, isNotNull, isNull, ne, not, or, sql, type SQL } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { adminAuditLog, groupMembership, message, post, session, studentProfile, user } from "@/lib/db/schema";
 import { ACTIVITY_WINDOW_MIN } from "@/lib/activity";
+import { mockUserSql } from "@/lib/mock-user";
 import { describeUserAgent, truncateIp } from "./ua";
 
 /** Cache tag of every dashboard aggregate (60 s, or on demand from the Refresh button). */
@@ -111,6 +112,8 @@ export const getOverview = unstable_cache(computeOverview, ["admin-overview-v1"]
 export interface UserFilters {
   q?: string;
   role?: "admin" | "user";
+  /** Seeded mock accounts: only them, or none of them (default: all). */
+  kind?: "real" | "mock";
   banned?: "yes" | "no";
   onboarded?: "yes" | "no";
   photo?: "yes" | "no";
@@ -142,6 +145,8 @@ export async function listUsers(f: UserFilters): Promise<{ rows: UserRow[]; tota
   if (q) where.push(or(ilike(user.email, like(q)), ilike(user.name, like(q)), ilike(studentProfile.name, like(q))));
   if (f.role === "admin") where.push(eq(user.role, "admin"));
   if (f.role === "user") where.push(or(isNull(user.role), ne(user.role, "admin")));
+  if (f.kind === "mock") where.push(mockUserSql());
+  if (f.kind === "real") where.push(not(mockUserSql()));
   if (f.banned === "yes") where.push(eq(user.banned, true));
   if (f.banned === "no") where.push(or(isNull(user.banned), eq(user.banned, false)));
   if (f.onboarded === "yes") where.push(isNotNull(studentProfile.basicsCompletedAt));

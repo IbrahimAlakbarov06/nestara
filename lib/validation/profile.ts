@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { ACCOMMODATION, BINARY_GENDERS, CLEANING, EXAM_IDS, GENDERS, ROOMMATE_GENDERS, LEVELS, LIFESTYLE, MODES, SCHEDULES, SLEEP, SMOKING } from "@/lib/options";
+import { ACCOMMODATION, DEGREE_LEVELS, BINARY_GENDERS, CLEANING, EXAM_IDS, GENDERS, ROOMMATE_GENDERS, LEVELS, LIFESTYLE, MODES, SCHEDULES, SLEEP, SMOKING } from "@/lib/options";
 import type { OnboardingStep } from "@/lib/types";
 
 /**
@@ -53,6 +53,7 @@ export const basicsSchema = aboutSchema.extend(destinationSchema.shape);
 export const interestsSchema = z.object({
   interests: z.array(z.string().trim().min(1).max(30, E("tooLong"))).max(10, E("tooMany")),
   bio: opt(400),
+  degreeLevel: z.enum(DEGREE_LEVELS).nullable().optional(),
 });
 
 /** "Same gender only" is only meaningful when your own gender is female or male. */
@@ -81,7 +82,7 @@ export const ONBOARDING_STEPS = [
   { key: "basics", required: true, fields: ["name", "gender", "fromCity", "fromCountry"] },
   { key: "destination", required: true, fields: ["destCity", "destCountry", "university", "arrival"] },
   { key: "photo", required: false, fields: [] }, // uploaded on its own (lib/actions/photo.ts)
-  { key: "interests", required: false, fields: ["interests", "bio"] },
+  { key: "interests", required: false, fields: ["interests", "bio", "degreeLevel"] },
   { key: "roommate", required: false, fields: ["roommate"] },
   { key: "study", required: false, fields: ["study"] },
 ] as const satisfies readonly { key: Exclude<OnboardingStep, "done">; required: boolean; fields: readonly (keyof ProfileInput)[] }[];

@@ -10,6 +10,7 @@ import { useI18n } from "@/lib/i18n";
 import { cityLabel } from "@/lib/geo";
 import { formatMonth, initials } from "@/lib/utils";
 import type { Student } from "@/lib/types";
+import { DegreeBadge } from "@/components/students/degree-badge";
 import { EASE } from "@/components/shared/reveal";
 
 export function StudentCard({ s, i = 0 }: { s: Student; i?: number }) {
@@ -31,6 +32,7 @@ export function StudentCard({ s, i = 0 }: { s: Student; i?: number }) {
         <span className="glass absolute left-3 top-3 flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[11.5px] font-medium">
           <Plane className="size-3.5 text-orchid" /> {s.from ? `${s.from.split(",")[0]} → ` : "→ "}{cityLabel(s.destination.country, s.destination.city, lang)}
         </span>
+        {s.degreeLevel && <DegreeBadge level={s.degreeLevel} className="glass absolute right-3 top-3 px-2.5 py-1.5" />}
         <div className="absolute inset-x-4 bottom-3">
           <h3 className="flex items-center gap-1.5 text-xl font-bold tracking-tight">
             {s.name}

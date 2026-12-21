@@ -116,7 +116,7 @@ export function MobileMenu({
       </SheetTrigger>
       <SheetContent side="right" className="p-6">
         <SheetTitle className="sr-only">{t.nav.menu}</SheetTitle>
-        <Logo />
+        <Logo size={22} />
         {viewer && (
           <div className="mt-8 flex items-center gap-3 rounded-2xl bg-white/[0.04] p-3">
             <Avatar id={viewer.photo} name={viewer.name} className="size-10" />

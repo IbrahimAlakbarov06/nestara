@@ -270,6 +270,15 @@ export function InterestsSection({ value, set, errors }: SectionProps) {
           </Button>
         </div>
       </Field>
+      <Field label={t.onboarding.degree} error={err("degreeLevel")} hint={<p className="px-1 pt-1.5 text-[11.5px] text-muted-2">{t.onboarding.degreeHint}</p>}>
+        <div className="flex gap-2">
+          {(["bachelor", "master"] as const).map((d) => (
+            <Chip key={d} active={value.degreeLevel === d} onClick={() => set({ degreeLevel: value.degreeLevel === d ? null : d })}>
+              {t.explore[d]}
+            </Chip>
+          ))}
+        </div>
+      </Field>
       <Field label={t.onboarding.bio} error={err("bio")} hint={<p className="px-1 pt-1.5 text-right text-[11px] text-muted-2">{value.bio.length}/400</p>}>
         <Textarea rows={4} maxLength={400} value={value.bio} placeholder={t.onboarding.bioPlaceholder} onChange={(e) => set({ bio: e.target.value })} />
       </Field>

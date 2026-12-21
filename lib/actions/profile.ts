@@ -57,8 +57,8 @@ function columnsFor(step: OnboardingStepKey, d: Record<string, unknown>): Profil
     case "photo":
       return {};
     case "interests": {
-      const x = d as { interests: string[]; bio: string };
-      return { interests: Array.from(new Set(x.interests)), bio: x.bio || null };
+      const x = d as { interests: string[]; bio: string; degreeLevel?: "bachelor" | "master" | null };
+      return { interests: Array.from(new Set(x.interests)), bio: x.bio || null, degreeLevel: x.degreeLevel ?? null };
     }
     case "roommate":
       return roommateColumns((d as { roommate: ProfileInput["roommate"] }).roommate);

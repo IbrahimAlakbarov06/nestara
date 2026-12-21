@@ -21,6 +21,7 @@ export async function getEditableProfile(profileId: string): Promise<ProfileInpu
     arrival: r.arrival ?? "",
     interests: r.interests,
     bio: r.bio ?? "",
+    degreeLevel: r.degreeLevel ?? null,
     roommate:
       r.budget != null && r.accommodation && r.smoking && r.cleaning && r.sleep
         ? {

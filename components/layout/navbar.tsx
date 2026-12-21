@@ -57,7 +57,7 @@ export function Navbar() {
         )}
       >
         <Link href="/" className="shrink-0" aria-label="Nestara home">
-          <Logo />
+          <Logo size={22} />
         </Link>
 
         <ul className="hidden items-center gap-0.5 lg:flex">

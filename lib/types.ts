@@ -8,6 +8,7 @@ export type RoommateGender = "same" | "any";
 /** Onboarding progress: two required steps, then optional ones. */
 export type OnboardingStep = "basics" | "destination" | "photo" | "interests" | "roommate" | "study" | "done";
 /** Optional profile sections counted by the completeness meter. */
+export type DegreeLevel = "bachelor" | "master";
 export type ExtraSection = "interests" | "bio" | "roommate" | "study";
 export type Accommodation = "Shared apartment" | "Student dorm" | "Private room" | "Studio share";
 export type Smoking = "Non-smoker" | "Outside only" | "Smoker";
@@ -42,6 +43,8 @@ export interface Student {
   interests: string[];
   bio: string;
   languages: string[];
+  /** The degree the student is going for (optional). */
+  degreeLevel?: DegreeLevel | null;
   verified?: boolean;
   roommate?: {
     budget: number; // EUR / month

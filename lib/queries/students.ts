@@ -22,6 +22,7 @@ export function toStudent(r: ProfileRow): Student {
     interests: r.interests,
     bio: r.bio ?? "",
     languages: r.languages,
+    degreeLevel: r.degreeLevel,
     verified: r.verified,
     roommate:
       r.budget != null && r.accommodation && r.smoking && r.cleaning && r.sleep

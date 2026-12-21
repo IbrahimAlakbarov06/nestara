@@ -23,7 +23,7 @@ export function AdminShell({ email, setup, children }: { email: string; setup: b
       <header className="sticky top-0 z-40 border-b border-white/[0.08] bg-[#060920]">
         <div className="mx-auto flex h-14 max-w-7xl items-center gap-4 px-4 md:px-6">
           <Link href="/admin" className="flex items-center gap-2.5">
-            <Logo withWord={false} />
+            <Logo variant="mark" size={26} />
             <span className="hidden text-[13px] font-semibold sm:inline">{a.brand}</span>
           </Link>
           {!setup && (

@@ -36,7 +36,7 @@ export function Footer() {
     <footer className="relative overflow-hidden border-t border-white/[0.06] bg-[#04051a]">
       <div className="mx-auto grid max-w-7xl gap-12 px-5 pb-10 pt-20 md:grid-cols-[1.4fr_1fr_1fr_1fr] md:px-8">
         <div>
-          <Logo />
+          <Logo size={24} />
           <p className="mt-4 max-w-xs text-sm text-muted">{t.footer.tagline}</p>
           <p className="mt-6 inline-flex items-center gap-2 rounded-full border border-white/10 px-3 py-1.5 text-xs text-muted">
             <span className="size-1.5 animate-pulse rounded-full bg-mint" /> {t.footer.made}

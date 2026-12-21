@@ -36,6 +36,8 @@ export function resetPasswordEmail({ to, name, url, locale }: { to: string; name
   const first = (name.trim().split(/\s+/)[0] || (l === "az" ? "dost" : "there")).slice(0, 40);
   const hi = c.hi.replace("{name}", first);
   const u = esc(url);
+  // PNG, because email clients don't render SVG; served from the same origin as the reset link.
+  const logo = esc(`${new URL(url).origin}/brand/logo-email.png`);
 
   const html = `<!doctype html>
 <html lang="${l}">
@@ -52,7 +54,7 @@ export function resetPasswordEmail({ to, name, url, locale }: { to: string; name
 <tr><td align="center" style="padding:40px 16px;">
   <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;">
     <tr><td style="padding:0 8px 24px;font-family:Helvetica,Arial,sans-serif;font-size:22px;font-weight:800;letter-spacing:-0.5px;color:#f5f3ff;">
-      <span style="color:#c4b5fd;">&#10022;</span>&nbsp;Nestara
+      <img src="${logo}" alt="Nestara" height="36" style="display:block;height:36px;width:auto;border:0;">
     </td></tr>
     <tr><td style="background:#0e1232;border:1px solid #262b5c;border-radius:24px;padding:36px 32px;font-family:Helvetica,Arial,sans-serif;">
       <p style="margin:0 0 6px;font-size:11px;letter-spacing:3px;text-transform:uppercase;color:#a78bfa;">&#10022; ${l === "az" ? "Şifrəni yenilə" : "Password reset"}</p>

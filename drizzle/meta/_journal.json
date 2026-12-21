@@ -78,6 +78,13 @@
       "when": 1797882589170,
       "tag": "0010_minor_skrulls",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1797883806605,
+      "tag": "0011_volatile_korvac",
+      "breakpoints": true
     }
   ]
 }

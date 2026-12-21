@@ -16,13 +16,14 @@ import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Sheet, SheetContent, SheetTitle, SheetTrigger, SheetClose } from "@/components/ui/sheet";
 import { ConnectButton } from "@/components/students/connect-button";
+import { DegreeBadge } from "@/components/students/degree-badge";
 import { GenderTag } from "@/components/students/gender-tag";
 import { useStudents } from "@/components/students/students-context";
 import { fmt, useI18n } from "@/lib/i18n";
 import { useViewer } from "@/lib/store";
 import { EASE } from "@/components/shared/reveal";
 import { euro, formatMonth, initials, unique } from "@/lib/utils";
-import type { Accommodation, Cleaning, Gender, Lifestyle, RoommateGender, Sleep, Smoking, Student } from "@/lib/types";
+import type { Accommodation, Cleaning, DegreeLevel, Gender, Lifestyle, RoommateGender, Sleep, Smoking, Student } from "@/lib/types";
 import { genderCompatible, roommateScore, roommateSide, type RoommateSide } from "@/lib/match";
 
 const ACCOMMODATION: Accommodation[] = ["Shared apartment", "Student dorm", "Private room", "Studio share"];
@@ -47,8 +48,9 @@ interface Filters {
   smoking: Smoking | null;
   cleaning: Cleaning | null;
   sleep: Sleep | null;
+  degree: "any" | DegreeLevel;
 }
-const EMPTY: Filters = { gender: "any", country: ANY, city: ANY, uni: ANY, arrival: ANY, budget: MAX_BUDGET, accommodation: [], lifestyle: [], smoking: null, cleaning: null, sleep: null };
+const EMPTY: Filters = { gender: "any", country: ANY, city: ANY, uni: ANY, arrival: ANY, budget: MAX_BUDGET, accommodation: [], lifestyle: [], smoking: null, cleaning: null, sleep: null, degree: "any" };
 
 /** What the matcher needs to know about the signed-in viewer (null for guests). */
 interface Me {
@@ -115,6 +117,7 @@ export function RoommatesView() {
         (f.city === ANY || s.destination.city === f.city) &&
         (f.uni === ANY || s.university === f.uni) &&
         (f.arrival === ANY || s.arrival === f.arrival) &&
+        (f.degree === "any" || s.degreeLevel === f.degree) &&
         r.budget <= f.budget &&
         (f.accommodation.length === 0 || f.accommodation.includes(r.accommodation)) &&
         (f.lifestyle.length === 0 || f.lifestyle.some((l) => r.lifestyle.includes(l))) &&
@@ -133,10 +136,20 @@ export function RoommatesView() {
     (f.gender !== defaultGender ? 1 : 0) +
     [f.country, f.city, f.uni, f.arrival].filter((x) => x !== ANY).length +
     (f.budget < MAX_BUDGET ? 1 : 0) +
+    (f.degree !== "any" ? 1 : 0) +
     f.accommodation.length + f.lifestyle.length + [f.smoking, f.cleaning, f.sleep].filter(Boolean).length;
 
   const panel = (
     <div className="space-y-6">
+      <div>
+        <Group label={t.explore.degree}>
+          {(["any", "bachelor", "master"] as const).map((d) => (
+            <Chip key={d} active={f.degree === d} onClick={() => set("degree", d)} className="flex-1 justify-center">
+              {d === "any" ? t.explore.any : t.explore[d]}
+            </Chip>
+          ))}
+        </Group>
+      </div>
       <div>
         <Group label={t.roommates.gender}>
           {(["any", "female", "male"] as const).map((g) => (
@@ -338,6 +351,7 @@ function RoommateCard({ s, score, i }: { s: Student; score: number | null; i: nu
               {s.name}{s.age ? <>, <span className="font-medium text-muted">{s.age}</span></> : null}
               {s.verified && <BadgeCheck className="size-4 text-lavender" />}
               <GenderTag gender={s.gender} iconOnly className="ml-0.5" />
+              <DegreeBadge level={s.degreeLevel} className="ml-1" />
             </h3>
             <p className="mt-0.5 flex items-center gap-1.5 text-[12.5px] text-muted">
               <GraduationCap className="size-3.5 text-lavender" /> {s.university}

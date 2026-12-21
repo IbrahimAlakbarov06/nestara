@@ -39,7 +39,7 @@ export function AuthPrompt({ reason, onClose }: { reason: AuthReason | null; onC
     <Dialog open={!!reason} onOpenChange={(o) => !o && onClose()}>
       <DialogContent>
         <div className="pointer-events-none absolute -right-16 -top-16 size-64 rounded-full bg-[radial-gradient(closest-side,rgba(232,121,249,0.2),transparent)]" />
-        <Logo withWord={false} />
+        <Logo variant="mark" size={30} />
         <DialogTitle className="mt-5">{title}</DialogTitle>
         <DialogDescription>{t.prompt.desc}</DialogDescription>
         <div className="mt-6 grid gap-2.5">

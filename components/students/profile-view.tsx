@@ -35,6 +35,7 @@ export function ProfileView({ student: s, others, groups }: { student: Student; 
     { icon: MapPin, label: t.explore.destination, value: [destCity, destCountry].filter(Boolean).join(", ") },
     { icon: GraduationCap, label: t.explore.university, value: s.university },
     { icon: CalendarDays, label: t.common.arriving, value: formatMonth(s.arrival, lang) },
+    ...(s.degreeLevel ? [{ icon: GraduationCap, label: t.explore.degree, value: t.explore[s.degreeLevel] }] : []),
   ];
 
   return (

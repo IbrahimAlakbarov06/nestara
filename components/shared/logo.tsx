@@ -1,23 +1,68 @@
+import { useId } from "react";
+import { BRAND as B } from "@/lib/brand";
 import { cn } from "@/lib/utils";
 
-/** Nestara mark — a nest of three arcs cradling a star. */
-export function Logo({ className, withWord = true }: { className?: string; withWord?: boolean }) {
-  return (
-    <span className={cn("inline-flex items-center gap-2.5", className)}>
-      <svg viewBox="0 0 40 40" className="size-8" aria-hidden>
-        <defs>
-          <linearGradient id="nst-g" x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0" stopColor="#ddd6fe" />
-            <stop offset="0.55" stopColor="#a78bfa" />
-            <stop offset="1" stopColor="#e879f9" />
-          </linearGradient>
-        </defs>
-        <rect width="40" height="40" rx="12" fill="#11163a" stroke="rgba(196,181,253,.25)" />
-        <path d="M9 21c2.8 6.5 7 9.5 11 9.5S28.2 27.5 31 21" stroke="url(#nst-g)" strokeWidth="2.6" fill="none" strokeLinecap="round" />
-        <path d="M12.5 19.5c2 4 4.8 6 7.5 6s5.5-2 7.5-6" stroke="url(#nst-g)" strokeWidth="2.2" fill="none" strokeLinecap="round" opacity=".7" />
-        <path d="M20 8.5l1.6 3.6 3.9.4-2.9 2.6.8 3.8L20 17l-3.4 1.9.8-3.8-2.9-2.6 3.9-.4z" fill="url(#nst-g)" />
+/** The N is as tall as the wordmark's cap height; the mark's crop box (N + arc + plane) in the 512 grid. */
+const CROP = { x: 40, y: 112, w: 450, h: 300 };
+const N_TOP = 120;
+const N_H = 272; // N height incl. its 32 stroke
+const SCALE = B.capHeight / N_H;
+
+/**
+ * Nestara logo.
+ *  - variant "mark": the N with the arc and plane (below 24 px: the bolder tile variant that survives small sizes)
+ *  - variant "full": mark + "Nestara" wordmark
+ *  - tone "brand": lavender N, violet arc; "mono": everything in currentColor
+ * `size` is the height in px. Backgrounds: the gap around the arc is a mask, so it works on any colour.
+ */
+export function Logo({ className, variant = "full", size = 32, tone = "brand" }: { className?: string; variant?: "mark" | "full"; size?: number; tone?: "brand" | "mono" }) {
+  const id = useId().replace(/:/g, "");
+  const n = tone === "mono" ? "currentColor" : B.lavender;
+  const a = tone === "mono" ? "currentColor" : B.violet;
+  const word = tone === "mono" ? "currentColor" : "#F5F3FF";
+
+  if (variant === "mark" && size < 24) {
+    return (
+      <svg viewBox="0 0 512 512" width={size} height={size} className={cn("shrink-0", className)} role="img" aria-label="Nestara">
+        <rect width="512" height="512" rx="112" fill={tone === "mono" ? "currentColor" : B.navy} />
+        <path d={B.smallN} fill={tone === "mono" ? B.navy : n} stroke={tone === "mono" ? B.navy : n} strokeWidth="40" strokeLinejoin="round" />
+        <path d={B.smallArc} fill={tone === "mono" ? "#fff" : a} stroke={B.navy} strokeWidth="20" strokeLinejoin="round" paintOrder="stroke" />
+        <path d={B.smallStem} fill={tone === "mono" ? B.navy : n} stroke={tone === "mono" ? B.navy : n} strokeWidth="40" strokeLinejoin="round" />
       </svg>
-      {withWord && <span className="text-[19px] font-extrabold tracking-[-0.03em]">Nestara</span>}
-    </span>
+    );
+  }
+
+  const mark = (
+    <>
+      <mask id={id} maskUnits="userSpaceOnUse" x="0" y="0" width="512" height="512">
+        <rect width="512" height="512" fill="#fff" />
+        <path d={B.arc} fill="#000" stroke="#000" strokeWidth="16" strokeLinejoin="round" />
+      </mask>
+      <g mask={`url(#${id})`} fill={n} stroke={n} strokeWidth="32" strokeLinejoin="round">
+        <path d={B.n} />
+      </g>
+      <path d={B.arc} fill={a} />
+      <path d={B.stem} fill={n} stroke={n} strokeWidth="32" strokeLinejoin="round" />
+      <path d={B.plane} fill={a} transform={B.planeTransform} />
+    </>
+  );
+
+  if (variant === "mark") {
+    return (
+      <svg viewBox={`${CROP.x} ${CROP.y} ${CROP.w} ${CROP.h}`} height={size} width={(size * CROP.w) / CROP.h} className={cn("shrink-0", className)} role="img" aria-label="Nestara">
+        {mark}
+      </svg>
+    );
+  }
+
+  const gap = 170;
+  const markW = Math.round(CROP.w * SCALE);
+  const W = markW + gap + B.wordmarkWidth;
+  const H = 790;
+  return (
+    <svg viewBox={`0 0 ${W} ${H}`} height={size} width={(size * W) / H} className={cn("shrink-0", className)} role="img" aria-label="Nestara">
+      <g transform={`translate(${-CROP.x * SCALE} ${-N_TOP * SCALE}) scale(${SCALE})`}>{mark}</g>
+      <path transform={`translate(${markW + gap} ${B.capHeight})`} d={B.wordmark} fill={word} />
+    </svg>
   );
 }

@@ -31,6 +31,7 @@ export function ExploreView() {
   const [uni, setUni] = useState(ANY);
   const [arrival, setArrival] = useState(ANY);
   const [interests, setInterests] = useState<string[]>([]);
+  const [degree, setDegree] = useState<"any" | "bachelor" | "master">("any");
 
   // Arriving from a destination card on the homepage
   useEffect(() => {
@@ -58,17 +59,19 @@ export function ExploreView() {
       (dest === ANY || s.destination.city === dest) &&
       (uni === ANY || s.university === uni) &&
       (arrival === ANY || s.arrival === arrival) &&
+      (degree === "any" || s.degreeLevel === degree) &&
       (interests.length === 0 || interests.some((i) => s.interests.includes(i)))
     );
   });
 
-  const active = [q, dest !== ANY, uni !== ANY, arrival !== ANY, interests.length].filter(Boolean).length;
+  const active = [q, dest !== ANY, uni !== ANY, arrival !== ANY, degree !== "any", interests.length].filter(Boolean).length;
   const clear = () => {
     setQ("");
     setDest(ANY);
     setUni(ANY);
     setArrival(ANY);
     setInterests([]);
+    setDegree("any");
   };
 
   return (
@@ -94,6 +97,13 @@ export function ExploreView() {
             </div>
           </div>
           <div className="no-scrollbar mt-4 flex items-center gap-2 overflow-x-auto pb-0.5">
+            <span className="shrink-0 pr-1 font-mono text-[10px] uppercase tracking-[0.18em] text-muted-2">{t.explore.degree}</span>
+            {(["any", "bachelor", "master"] as const).map((d) => (
+              <Chip key={d} active={degree === d} onClick={() => setDegree(d)} className="shrink-0">
+                {d === "any" ? t.explore.any : t.explore[d]}
+              </Chip>
+            ))}
+            <span className="mx-1 h-4 w-px shrink-0 bg-white/10" />
             <span className="shrink-0 pr-1 font-mono text-[10px] uppercase tracking-[0.18em] text-muted-2">{t.explore.interests}</span>
             {topInterests.map((i) => (
               <Chip key={i} active={interests.includes(i)} onClick={() => setInterests((xs) => (xs.includes(i) ? xs.filter((x) => x !== i) : [...xs, i]))} className="shrink-0">

@@ -16,6 +16,7 @@ import {
 import type {
   Accommodation,
   Cleaning,
+  DegreeLevel,
   Exam,
   Gender,
   Level,
@@ -56,6 +57,7 @@ export const studentProfile = pgTable(
     arrival: text("arrival"), // "2027-09"
     interests: text("interests").array().notNull().default(sql`'{}'::text[]`),
     bio: text("bio"),
+    degreeLevel: text("degree_level").$type<DegreeLevel>(), // NULL = not said
     languages: text("languages").array().notNull().default(sql`'{}'::text[]`),
     verified: boolean("verified").notNull().default(false),
 

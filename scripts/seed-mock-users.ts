@@ -21,6 +21,7 @@ import { isMockUser, mockUserSql } from "@/lib/mock-user";
 import { removeUserCompletely } from "@/lib/purge-user";
 import { cityGroupId, syncCityGroup } from "@/lib/queries/community";
 import type { OnboardingStep } from "@/lib/types";
+import { EXTRA, GROUP_FOR_EXAM } from "./mock-data-extra";
 import { ACCEPTED, GROUPS, OWNER_ACCEPTED, OWNER_EMAIL, OWNER_GROUP, OWNER_INCOMING, PEOPLE, PENDING, type Mock } from "./mock-data";
 
 /* ───────────────────────────── Deterministic randomness ───────────────────────────── */
@@ -55,12 +56,19 @@ interface Planned extends Mock {
 }
 
 function plan(now: number): Planned[] {
-  const actives = PEOPLE.filter((p) => p.kind !== "onboarding");
-  const onboarding = PEOPLE.filter((p) => p.kind === "onboarding");
+  return [...planPeople(now, PEOPLE, false), ...planPeople(now, EXTRA, true)];
+}
+
+function planPeople(now: number, people: Mock[], spread: boolean): Planned[] {
+  const actives = people.filter((p) => p.kind !== "onboarding");
+  const onboarding = people.filter((p) => p.kind === "onboarding");
 
   // Active users: signed up 2–29 days ago, last seen within 7 days (5 of them within 24 h).
-  const seen = shuffle([2, 5, 9, 14, 21, 30, 40, 52, 64, 76, 90, 110, 130, 150, 160]); // hours ago
-  const joined = shuffle([29, 27, 25, 23, 21, 19, 17, 15, 13, 11, 9, 7, 5, 3, 2]); // days ago
+  // The first 20 keep their fixed pattern; the later ones are spread over the whole last 30 days.
+  const seen = spread
+    ? actives.map(() => (rand() < 0.3 ? between(1, 23) : rand() < 0.7 ? between(24, 160) : between(170, 700))) // hours ago
+    : shuffle([2, 5, 9, 14, 21, 30, 40, 52, 64, 76, 90, 110, 130, 150, 160]);
+  const joined = spread ? actives.map(() => between(1, 29)) : shuffle([29, 27, 25, 23, 21, 19, 17, 15, 13, 11, 9, 7, 5, 3, 2]); // days ago
   const out: Planned[] = actives.map((p, i) => {
     const lastAgo = seen[i]! + between(0, 0.9);
     let createdAgo = joined[i]! * 24 + between(0, 20);
@@ -101,7 +109,7 @@ function plan(now: number): Planned[] {
   });
 
   // Onboarding users: signed up within the last 3 days, one short visit, never finished the basics.
-  const ago = shuffle([70, 50, 30, 12, 4]);
+  const ago = spread ? onboarding.map(() => between(3, 90)) : shuffle([70, 50, 30, 12, 4]);
   for (const [i, p] of onboarding.entries()) {
     const createdAt = new Date(now - ago[i]! * HOUR);
     const lastActiveAt = new Date(createdAt.getTime() + between(4, 45) * 60_000);
@@ -136,6 +144,7 @@ function COUNTRY(code: string) {
 /* ───────────────────────────── Checks on the data itself ───────────────────────────── */
 
 function validate(rows: Planned[]) {
+  if (new Set(rows.map((r) => r.key)).size !== rows.length) throw new Error("Duplicate mock keys");
   const emails = rows.map((r) => r.email.toLowerCase());
   if (new Set(emails).size !== rows.length) throw new Error("Duplicate mock emails");
   for (const e of emails) if (!/^[a-z0-9._]+@gmail\.com$/.test(e)) throw new Error("Invalid mock email");
@@ -168,7 +177,7 @@ const NONE = [""]; // inArray([]) is invalid SQL
 /** Counts for the mock users (or just `ids`). */
 async function counts() {
   const users = await db
-    .select({ id: user.id, basics: studentProfile.basicsCompletedAt, interests: studentProfile.interests, bio: studentProfile.bio, budget: studentProfile.budget, exam: studentProfile.exam, degree: studentProfile.degreeLevel, profileId: studentProfile.id })
+    .select({ id: user.id, country: studentProfile.fromCountry, basics: studentProfile.basicsCompletedAt, interests: studentProfile.interests, bio: studentProfile.bio, budget: studentProfile.budget, exam: studentProfile.exam, degree: studentProfile.degreeLevel, profileId: studentProfile.id })
     .from(user).leftJoin(studentProfile, eq(studentProfile.userId, user.id)).where(mockUserSql());
   const profileIds = users.map((u) => u.profileId).filter((x): x is string => !!x);
   const userIds = users.map((u) => u.id);
@@ -183,8 +192,13 @@ async function counts() {
   const [messages] = await db.select({ n: count() }).from(message).innerJoin(conversation, eq(conversation.id, message.conversationId)).where(inArray(conversation.groupId, G));
   const exams = await db.select({ exam: studentProfile.exam, n: count() }).from(studentProfile).where(and(inArray(studentProfile.id, P), sql`${studentProfile.exam} is not null`)).groupBy(studentProfile.exam);
   const done = users.filter((u) => u.basics);
+  const [all] = await db.select({ n: count() }).from(user);
+  const byCountry: Record<string, number> = {};
+  for (const u of users) byCountry[u.country ?? "(not set)"] = (byCountry[u.country ?? "(not set)"] ?? 0) + 1;
   return {
+    registeredTotal: all?.n ?? 0,
     users: users.length,
+    byCountry,
     active: done.length,
     onboarding: users.length - done.length,
     bachelor: users.filter((u) => u.degree === "bachelor").length,
@@ -243,10 +257,10 @@ async function main() {
 
   const rows = plan(Date.now());
   validate(rows);
-  const wanted = rows.flatMap((r) => [r.email.toLowerCase(), r.legacy.toLowerCase()]);
+  const wanted = rows.flatMap((r) => [r.email.toLowerCase(), r.legacy.toLowerCase()]).filter(Boolean);
   const existing = await db.select({ id: user.id, email: user.email, isMock: user.isMock }).from(user).where(inArray(sql`lower(${user.email})`, wanted));
   const byEmail = new Map(existing.map((e) => [e.email.toLowerCase(), e]));
-  const slot = (r: Planned) => byEmail.get(r.email.toLowerCase()) ?? byEmail.get(r.legacy.toLowerCase());
+  const slot = (r: Planned) => byEmail.get(r.email.toLowerCase()) ?? (r.legacy ? byEmail.get(r.legacy.toLowerCase()) : undefined);
   const blocked = rows.filter((r) => slot(r) && !slot(r)!.isMock);
   for (const r of blocked) log(`! ${r.key}: the address belongs to a REAL account: skipped, nothing touched`);
   const todo = rows.filter((r) => !blocked.includes(r));
@@ -386,7 +400,45 @@ async function main() {
     groupsMade++;
   }
 
-  log(`inserted ${fresh.length} users, updated ${stale.length}, ${made} new connections, ${groupsMade} new study groups`);
+  /* ── more connections between the newer users (same city only; fixed seed, so the same pairs every run) ── */
+  const rngC = rng(777);
+  const cityOf = new Map(rows.filter((r) => r.kind !== "onboarding" && profileOf(r.key)).map((r) => [r.key, r.destCity!]));
+  const taken = new Set([...ACCEPTED, ...PENDING].map(([a, b]) => [a, b].sort().join("|")));
+  const cand: [string, string][] = [];
+  const keys = [...cityOf.keys()].sort();
+  for (let i = 0; i < keys.length; i++) for (let j = i + 1; j < keys.length; j++) {
+    const a = keys[i]!, b = keys[j]!;
+    if (cityOf.get(a) === cityOf.get(b) && (a.startsWith("x") || b.startsWith("x")) && !taken.has([a, b].sort().join("|"))) cand.push([a, b]);
+  }
+  const chosen = cand.map((c) => [rngC(), c] as const).sort((p, q) => p[0] - q[0]).slice(0, 26).map(([, c]) => c);
+  for (const [i, [a, b]] of chosen.entries()) {
+    const [from, to] = rngC() < 0.5 ? [a, b] : [b, a];
+    await link(profileOf(from), profileOf(to), i < 18 ? "accepted" : "pending", when(a, b));
+  }
+
+  /* ── some study-goal users join the existing groups (never past a group's capacity; private groups get a request) ── */
+  let joined = 0;
+  for (const g of GROUPS) {
+    const hostId = profileOf(g.host);
+    if (!hostId) continue;
+    const [row] = await db.select({ id: studyGroup.id, capacity: studyGroup.capacity, visibility: studyGroup.visibility }).from(studyGroup).where(and(eq(studyGroup.hostId, hostId), eq(studyGroup.title, g.title))).limit(1);
+    if (!row) continue;
+    const [{ n }] = (await db.select({ n: count() }).from(groupMembership).where(and(eq(groupMembership.groupId, row.id), eq(groupMembership.status, "active")))) as [{ n: number }];
+    let active = n;
+    for (const r of rows.filter((x) => x.key.startsWith("x") && x.study && GROUP_FOR_EXAM(x.study) === g.key)) {
+      const pid = profileOf(r.key);
+      if (!pid || (Number(r.key.slice(1)) * 37) % 100 >= 60) continue; // about 60% of them
+      const [mine] = await db.select({ s: groupMembership.status }).from(groupMembership).where(and(eq(groupMembership.groupId, row.id), eq(groupMembership.profileId, pid)));
+      if (mine) continue;
+      const status = row.visibility === "private" ? "requested" : "active";
+      if (status === "active" && active >= row.capacity) continue;
+      await db.insert(groupMembership).values({ groupId: row.id, profileId: pid, role: "member", status, createdAt: new Date(Math.min(Date.now() - HOUR, Math.max(r.basicsAt!.getTime(), Date.now() - 12 * 24 * HOUR) + rngC() * 5 * 24 * HOUR)) }).onConflictDoNothing();
+      if (status === "active") active++;
+      joined++;
+    }
+  }
+
+  log(`inserted ${fresh.length} users, updated ${stale.length}, ${made} new connections, ${groupsMade} new study groups, ${joined} new group joins`);
   log(`mock rows now in the database: ${JSON.stringify(await counts())}`);
 }
 
